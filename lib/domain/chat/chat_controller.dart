@@ -14,6 +14,9 @@ import '../tools/web_tools.dart';
 import '../agent/agent_loop.dart';
 import '../agent/permission_gate.dart';
 import '../agent/prompt_assembler.dart';
+import '../memory/memory_manager.dart';
+import '../skills/skill_loader.dart';
+import '../tools/memory_tools.dart';
 import '../tools/github_tool.dart';
 import '../tools/shell_tools.dart';
 
@@ -221,20 +224,22 @@ class ChatController extends AsyncNotifier<ChatState> {
       );
 
       final registry = _buildRegistry();
+      final memory = MemoryManager();
+      final skills = SkillLoader();
+      final prompt = assemblePrompt(
+        now: DateTime.now(),
+        deviceContext: 'Seek Hunter v0.1 on Android (M-build)',
+        tools: registry.specs(),
+        memoryNotes: await memory.retrieve(text),
+        matchedSkills: await skills.matchToTask(text),
+      );
+
       final loop = AgentLoop(
         client: client,
         registry: registry,
         gate: PermissionGate(),
         requestApproval: _requestApproval,
         autonomyMode: _current().autonomy,
-      );
-
-      final prompt = assemblePrompt(
-        now: DateTime.now(),
-        deviceContext: 'Seek Hunter v0.1 on Android (M-build)',
-        tools: registry.specs(),
-        memoryNotes: '', // M6: memory manager থেকে আসবে
-        matchedSkills: '', // M6: skill loader থেকে আসবে
       );
 
       final history = [
@@ -286,9 +291,13 @@ class ChatController extends AsyncNotifier<ChatState> {
             }
         }
       }
-      final finalText = buffer.toString().isEmpty
-          ? '(done)'
-          : buffer.toString();
+      final rawFinal = buffer.toString().isEmpty ? '(done)' : buffer.toString();
+      // §5.1: <memory_save>/<skill_save> distillation (মেমরি আপডেট auto-approve)।
+      final finalText = await distillFromOutput(
+        rawFinal,
+        memory: memory,
+        skills: skills,
+      );
       await db.addMessage(
           chatId: chatId, role: 'assistant', content: finalText);
       _finish(finalText, usage: usage);
@@ -310,7 +319,10 @@ class ChatController extends AsyncNotifier<ChatState> {
       ..register(WebFetchTool())
       ..register(TerminalRunTool())
       ..register(GitTool(patProvider: _githubPat))
-      ..register(GithubTool(patProvider: _githubPat));
+      ..register(GithubTool(patProvider: _githubPat))
+      ..register(MemoryReadTool(MemoryManager()))
+      ..register(MemoryWriteTool(MemoryManager()))
+      ..register(SkillLoadTool(SkillLoader()));
     registerFileTools(registry);
     return registry;
   }
