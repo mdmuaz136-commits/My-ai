@@ -36,6 +36,11 @@ jobs:
       - name: Get dependencies
         run: flutter pub get
 
+      - name: Patch fllama plugin for modern AGP (proguard-android-optimize)
+        run: |
+          f="$HOME/.pub-cache/hosted/pub.dev/fllama-0.0.1/android/build.gradle"
+          sed -i "s/proguard-android\.txt/proguard-android-optimize.txt/g" "$f"
+
       - name: Analyze
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
