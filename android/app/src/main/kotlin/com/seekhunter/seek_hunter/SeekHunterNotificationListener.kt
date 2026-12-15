@@ -60,7 +60,7 @@ class SeekHunterNotificationListener : NotificationListenerService() {
         val intent = android.content.Intent()
         val bundle = android.os.Bundle()
         bundle.putCharSequence(remoteInput.resultKey, message)
-        android.app.RemoteInput.addResultsToIntent(remoteInput.remoteInputs, intent, bundle)
+        android.app.RemoteInput.addResultsToIntent(replyAction.remoteInputs, intent, bundle)
         return try {
             replyAction.actionIntent.send(this, 0, intent)
             true

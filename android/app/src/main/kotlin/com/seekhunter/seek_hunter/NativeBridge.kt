@@ -74,10 +74,12 @@ object NativeBridge {
                     val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
                     val atMillis = call.argument<Number>("atMillis")?.toLong()
                         ?: System.currentTimeMillis()
+                    val intent = Intent(ctx, AlarmReceiver::class.java).apply {
+                        putExtra("label", call.argument<String>("label") ?: "Seek Hunter")
+                    }
                     val pi = PendingIntent.getBroadcast(
-                        ctx, 0, Intent(Intent.ACTION_ALARM_CHANGED).apply {
-                            putExtra("label", call.argument<String>("label") ?: "Seek Hunter")
-                        }, PendingIntent.FLAG_IMMUTABLE)
+                        ctx, 0, intent,
+                        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
                     am.setExactAndAllowWhileIdle(
                         AlarmManager.RTC_WAKEUP, atMillis, pi)
                     result.success(true)
