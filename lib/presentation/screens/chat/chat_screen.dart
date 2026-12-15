@@ -3,11 +3,15 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:record/record.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../data/providers/provider_repository.dart';
+import '../../../data/voice/groq_whisper.dart';
 import '../../../domain/agent/agent_loop.dart' show ApprovalRequest;
 import '../../../domain/agent/permission_gate.dart' show AutonomyMode;
 import '../../../domain/chat/chat_controller.dart';
@@ -26,6 +30,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   final _speech = SpeechToText();
   bool _speechReady = false;
   bool _listening = false;
+
+  // Groq Whisper (প্রাইমারি) রেকর্ডিং স্টেট; ব্যর্থ হলে নীরবে লোকাল STT।
+  final _recorder = AudioRecorder();
+  bool _recording = false;
+  bool _whisperMode = false;
+  bool _transcribing = false;
+  String? _recordingPath;
 
   final _controller = TextEditingController();
   final _scroll = ScrollController();
@@ -59,6 +70,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   void dispose() {
     _controller.dispose();
     _scroll.dispose();
+    _recorder.dispose();
     super.dispose();
   }
 
@@ -267,6 +279,19 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           children: [
             if (chat.pendingAttachments.isNotEmpty)
               _AttachmentChips(chat: chat),
+            if (_recording || _listening || _transcribing)
+              Align(
+                alignment: Alignment.centerRight,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 4, right: 8),
+                  child: _VoiceBadge(
+                    label: _transcribing
+                        ? l.voiceTranscribing
+                        : (_whisperMode ? 'Whisper' : 'Local'),
+                    active: _recording || _listening,
+                  ),
+                ),
+            ),
             if (_showSlash) _SlashSuggestions(
               commands: _slashCommands,
               query: _controller.text,
@@ -315,23 +340,33 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   ),
                   IconButton(
                     tooltip: l.voiceTooltip,
-                    onPressed: busy ? null : _toggleVoice,
-                    icon: _listening
-                        ? const Icon(Icons.mic, color: AppColors.danger)
-                        : const Icon(Icons.mic_none_outlined),
+                    onPressed: (busy || _transcribing) ? null : _toggleVoice,
+                    icon: _recording
+                        ? const _PulsingMic()
+                        : (_listening
+                            ? const Icon(Icons.mic, color: AppColors.danger)
+                            : const Icon(Icons.mic_none_outlined)),
                   ),
-                  busy
+                  _recording
                       ? IconButton.filled(
-                          tooltip: 'Stop',
-                          onPressed: () =>
-                              ref.read(chatControllerProvider.notifier).stop(),
-                          icon: const Icon(Icons.stop, color: AppColors.danger),
+                          tooltip: 'Cancel recording',
+                          onPressed: _cancelRecording,
+                          icon: const Icon(Icons.close, color: AppColors.danger),
                         )
-                      : IconButton.filled(
-                          tooltip: l.sendTooltip,
-                          onPressed: () => _send(_controller.text),
-                          icon: const Icon(Icons.arrow_upward, size: 20),
-                        ),
+                      : busy
+                          ? IconButton.filled(
+                              tooltip: 'Stop',
+                              onPressed: () => ref
+                                  .read(chatControllerProvider.notifier)
+                                  .stop(),
+                              icon: const Icon(Icons.stop,
+                                  color: AppColors.danger),
+                            )
+                          : IconButton.filled(
+                              tooltip: l.sendTooltip,
+                              onPressed: () => _send(_controller.text),
+                              icon: const Icon(Icons.arrow_upward, size: 20),
+                            ),
                   const SizedBox(width: 4),
                 ],
               ),
@@ -342,14 +377,130 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     );
   }
 
-  /// Upgrade 3: ভয়েস ইনপুট — অ্যাপের ভাষা বাংলা হলে bn-BD, নাহলে en-US।
-  /// লাইভ partial টেক্সট ইনপুট বক্সে স্ট্রিম হয়।
+  /// দুই-স্তরের ভয়েস ইনপুট:
+  /// ১) প্রাইমারি — Groq Whisper (whisper-large-v3-turbo), .m4a রেকর্ড করে
+  ///    ট্রান্সক্রাইব (বাংলা+ইংরেজি মিক্সে সবচেয়ে ভালো)।
+  /// ২) ব্যাকআপ — Groq key নেই/অফলাইন/ব্যর্থ হলে নীরবে ডিভাইসের
+  ///    লোকাল speech_to_text (bn-BD/en-US), কোনো ব্লকিং এরর ছাড়া।
   Future<void> _toggleVoice() async {
+    if (_recording) {
+      await _stopWhisperAndTranscribe();
+      return;
+    }
     if (_listening) {
       await _speech.stop();
       setState(() => _listening = false);
       return;
     }
+    if (_transcribing) return;
+
+    String? groqKey;
+    try {
+      groqKey = await ref.read(providerRepositoryProvider).groqVoiceKey();
+    } catch (_) {
+      groqKey = null;
+    }
+    if (groqKey != null && groqKey.isNotEmpty) {
+      final started = await _startWhisperRecording();
+      if (started) return;
+    }
+    await _startLocal();
+  }
+
+  Future<bool> _startWhisperRecording() async {
+    try {
+      if (!await _recorder.hasPermission()) return false;
+      final dir = await getTemporaryDirectory();
+      final path =
+          '${dir.path}/voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
+      await _recorder.start(
+        const RecordConfig(
+          encoder: AudioEncoder.aacLc,
+          bitRate: 128000,
+          sampleRate: 44100,
+        ),
+        path: path,
+      );
+      setState(() {
+        _recording = true;
+        _whisperMode = true;
+        _recordingPath = path;
+      });
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _stopWhisperAndTranscribe() async {
+    final path = await _recorder.stop();
+    setState(() {
+      _recording = false;
+      _transcribing = true;
+    });
+    try {
+      String? text;
+      String? groqKey;
+      try {
+        groqKey = await ref.read(providerRepositoryProvider).groqVoiceKey();
+      } catch (_) {
+        groqKey = null;
+      }
+      if (path != null && path.isNotEmpty && groqKey != null) {
+        text = await GroqWhisperClient()
+            .transcribe(audioPath: path, apiKey: groqKey);
+      }
+      if (text == null || text.trim().isEmpty) {
+        if (path != null && path.isNotEmpty) {
+          GroqWhisperClient.deleteRecording(path);
+        }
+        setState(() {
+          _transcribing = false;
+          _recordingPath = null;
+        });
+        await _startLocal();
+        return;
+      }
+      _insertText(text.trim());
+    } finally {
+      final leftover = _recordingPath;
+      if (leftover != null) GroqWhisperClient.deleteRecording(leftover);
+      if (mounted) {
+        setState(() {
+          _transcribing = false;
+          _recordingPath = null;
+        });
+      }
+    }
+  }
+
+  Future<void> _cancelRecording() async {
+    try {
+      final path = await _recorder.stop();
+      if (path != null && path.isNotEmpty) {
+        GroqWhisperClient.deleteRecording(path);
+      }
+    } catch (_) {}
+    setState(() {
+      _recording = false;
+      _whisperMode = false;
+      _transcribing = false;
+      _recordingPath = null;
+    });
+  }
+
+  void _insertText(String text) {
+    final current = _controller.text;
+    final merged = current.isEmpty ? text : '$current $text';
+    _controller.text = merged;
+    _controller.selection = TextSelection.fromPosition(
+      TextPosition(offset: merged.length),
+    );
+  }
+
+  /// লোকাল অফলাইন ব্যাকআপ: অ্যাপের ভাষা বাংলা হলে bn-BD, নাহলে en-US।
+  /// লাইভ partial টেক্সট ইনপুট বক্সে স্ট্রিম হয়।
+  Future<void> _startLocal() async {
     if (!_speechReady) {
       try {
         _speechReady = await _speech.initialize(
@@ -369,7 +520,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final availableLocales = await _speech.locales();
     final hasLocale =
         availableLocales.any((x) => x.localeId.startsWith(isBn ? 'bn' : 'en'));
-    setState(() => _listening = true);
+    setState(() {
+      _listening = true;
+      _whisperMode = false;
+    });
     await _speech.listen(
       localeId: hasLocale ? localeId : 'en-US',
       listenOptions: SpeechListenOptions(
@@ -751,6 +905,90 @@ class _SlashSuggestions extends StatelessWidget {
             onTap: () => onSelect(c),
           );
         },
+      ),
+    );
+  }
+}
+
+/// Groq Whisper রেকর্ডিং চলাকালীন মাইক বাটনে হালকা pulse অ্যানিমেশন।
+class _PulsingMic extends StatefulWidget {
+  const _PulsingMic();
+
+  @override
+  State<_PulsingMic> createState() => _PulsingMicState();
+}
+
+class _PulsingMicState extends State<_PulsingMic>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 900))
+        ..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ScaleTransition(
+      scale: Tween<double>(begin: 0.85, end: 1.1).animate(
+        CurvedAnimation(parent: _c, curve: Curves.easeInOut),
+      ),
+      child: const Icon(Icons.mic, color: AppColors.danger),
+    );
+  }
+}
+
+/// ইনপুট বারের উপরে ছোট ব্যাজ: Whisper / Local / Transcribing…।
+class _VoiceBadge extends StatelessWidget {
+  const _VoiceBadge({required this.label, required this.active});
+
+  final String label;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: active
+            ? AppColors.danger.withValues(alpha: 0.12)
+            : cs.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: active
+              ? AppColors.danger.withValues(alpha: 0.4)
+              : cs.outlineVariant,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (active) ...[
+            const SizedBox(
+              width: 6,
+              height: 6,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: AppColors.danger,
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+          ],
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: active ? AppColors.danger : cs.onSurfaceVariant,
+            ),
+          ),
+        ],
       ),
     );
   }

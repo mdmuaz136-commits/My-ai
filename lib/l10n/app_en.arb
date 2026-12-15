@@ -93,6 +93,7 @@
   "commonCancel": "Cancel",
   "commonSave": "Save",
   "voiceNotAvailable": "Voice input is not available on this device.",
+  "voiceTranscribing": "Transcribing…",
   "pdfExtractFailed": "Could not read the PDF.",
   "errorGeneric": "Something went wrong. Please try again.",
   "onDeviceLoaded": "Loaded: {name} — now used in Chat",

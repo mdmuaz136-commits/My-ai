@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0+4 — Groq Whisper Voice Input with Automatic Local Fallback
+
+### Added
+- Two-tier voice input: primary **Groq Whisper** (`whisper-large-v3-turbo`) — the Mic button records a clean `.m4a` via the `record` package (live pulse, cancel/stop button) and uploads it with a multipart POST to `https://api.groq.com/openai/v1/audio/transcriptions`; excellent for mixed Bengali + English
+- Automatic silent fallback to the on-device **local `speech_to_text`** engine (`bn-BD` / `en-US`) when no Groq key is saved, the device is offline, or the Groq request fails/times out — no blocking error is shown
+- Groq voice key is auto-detected from any `api.groq.com` provider already saved in the encrypted provider vault
+- Tiny subtle voice badge above the input pill while listening: `Whisper` (Groq) or `Local` (on-device), plus a "Transcribing…" state while the audio is uploaded
+- Transcribed text is inserted directly into the wide floating input bar so it can be edited before sending
+- New `GroqWhisperClient` (`lib/data/voice/groq_whisper.dart`) with unit tests covering the endpoint/model contract, multipart request shape, HTTP-error fallback signal, malformed-JSON safety, and temp-file cleanup
+
 ## 0.3.0+3 — Claude UI, 2-Field Providers, Anthropic Support
 
 ### Added

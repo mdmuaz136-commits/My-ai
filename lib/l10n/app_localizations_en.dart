@@ -284,6 +284,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Voice input is not available on this device.';
 
   @override
+  String get voiceTranscribing => 'Transcribing…';
+
+  @override
   String get pdfExtractFailed => 'Could not read the PDF.';
 
   @override

@@ -93,6 +93,7 @@
   "commonCancel": "বাতিল",
   "commonSave": "সেভ",
   "voiceNotAvailable": "এই ডিভাইসে ভয়েস ইনপুট চলছে না।",
+  "voiceTranscribing": "টাইপ করা হচ্ছে…",
   "pdfExtractFailed": "PDF পড়া গেল না।",
   "errorGeneric": "কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।",
   "onDeviceLoaded": "লোড হয়েছে: {name} — এখন Chat-এ ব্যবহৃত হবে",

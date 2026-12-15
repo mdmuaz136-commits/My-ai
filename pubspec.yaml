@@ -1,7 +1,7 @@
 name: seek_hunter
 description: "Seek Hunter — personal, mobile-first AI agent app with a Hermes-style cognitive harness."
 publish_to: "none"
-version: 0.3.0+3
+version: 0.4.0+4
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
@@ -31,6 +31,9 @@ dependencies:
 
   # Upgrade 3: voice input (bn-BD / en-US speech-to-text)
   speech_to_text: ^7.5.0
+
+  # Voice upgrade: Groq Whisper primary — records .m4a for transcription
+  record: ^5.1.2
 
   # Upgrade 1: tar.gz rootfs extraction for the built-in Linux sandbox
   archive: ^4.7.1

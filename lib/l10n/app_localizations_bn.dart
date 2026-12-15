@@ -282,6 +282,9 @@ class AppLocalizationsBn extends AppLocalizations {
   String get voiceNotAvailable => 'এই ডিভাইসে ভয়েস ইনপুট চলছে না।';
 
   @override
+  String get voiceTranscribing => 'টাইপ করা হচ্ছে…';
+
+  @override
   String get pdfExtractFailed => 'PDF পড়া গেল না।';
 
   @override

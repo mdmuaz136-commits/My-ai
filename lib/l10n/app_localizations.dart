@@ -611,6 +611,12 @@ abstract class AppLocalizations {
   /// **'Voice input is not available on this device.'**
   String get voiceNotAvailable;
 
+  /// No description provided for @voiceTranscribing.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribing…'**
+  String get voiceTranscribing;
+
   /// No description provided for @pdfExtractFailed.
   ///
   /// In en, this message translates to:

@@ -133,6 +133,23 @@ class ProviderRepository {
   Future<List<ProviderConfig>> listProviders() =>
       _db.select(_db.providerConfigs).get();
 
+  /// Voice upgrade: প্রথম যেসব প্রোভাইডারের Base URL-এ api.groq.com আছে
+  /// সেগুলোর একটার API key ফেরত দেয় — Groq Whisper voice-এর জন্য।
+  /// না থাকলে null (তখন লোকাল speech_to_text fallback চলবে)।
+  Future<String?> groqVoiceKey() async {
+    try {
+      final rows = await listProviders();
+      for (final row in rows) {
+        if (!row.baseUrl.toLowerCase().contains('api.groq.com')) continue;
+        final key = await _secure.readSecret('provider_${row.id}');
+        if (key != null && key.trim().isNotEmpty) return key.trim();
+      }
+    } catch (e) {
+      AppLog.e('groq-voice', e);
+    }
+    return null;
+  }
+
   Future<ProviderWithKey?> loadProvider(int id) async {
     final row = await (_db.select(_db.providerConfigs)
           ..where((p) => p.id.equals(id)))
