@@ -141,7 +141,7 @@ object NativeBridge {
     private fun extractPdfText(path: String, maxChars: Int): String {
         return try {
             com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(ctx)
-            val doc = com.tom_roush.pdfbox.pdmodel.PDDocument(java.io.File(path))
+            val doc = com.tom_roush.pdfbox.pdmodel.PDDocument.load(java.io.File(path))
             try {
                 val stripper = com.tom_roush.pdfbox.text.PDFTextStripper()
                 val sb = StringBuilder()
