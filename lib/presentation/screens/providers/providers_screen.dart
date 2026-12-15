@@ -172,7 +172,8 @@ class ProvidersScreen extends ConsumerWidget {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(error == null
             ? '✅ $name connected'
-            ' · default model: $modelId'
+                ' · ${autoPicked != null ? 'auto-selected' : 'default'} model:'
+                ' $modelId'
             : '❌ $name — connection failed: $error'),
       ));
     } catch (e) {

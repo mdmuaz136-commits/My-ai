@@ -9,6 +9,7 @@ import '../../data/secure/secure_storage.dart';
 import '../../domain/models/models.dart';
 import '../../domain/providers/llm_client.dart';
 import 'anthropic_client.dart';
+import 'dio_error.dart';
 import 'gemini_client.dart';
 import 'openai_compat_client.dart';
 
@@ -202,8 +203,39 @@ class ProviderRepository {
       ];
     } on DioException catch (e) {
       throw Exception('Could not fetch models: '
-          '${e.response?.statusCode ?? ''} ${e.message}');
+          '${await describeDioError(e, fallback: e.message ?? 'error')}');
     }
+  }
+
+  /// /models তালিকা থেকে সেরা active chat মডেল বাছাই:
+  /// embedding/tts/image বাদ, tool-capable অগ্রাধিকার, নতুন স্থিতিশীল
+  /// সংস্করণ (যেমন gemini-2.5-flash) আগে, deprecated/preview পরে।
+  static String? pickBestChatModel(List<ModelInfo> models) {
+    final chat = models.where((m) => m.supportsTools).toList();
+    final pool = chat.isNotEmpty ? chat : models;
+    if (pool.isEmpty) return null;
+    int score(String id) {
+      final s = id.toLowerCase();
+      var v = 0;
+      if (RegExp(r'embed|whisper|tts|imagen|aqa|veo|audio').hasMatch(s)) {
+        v -= 10;
+      }
+      if (s.contains('2.5')) {
+        v += 4;
+      } else if (s.contains('2.0')) {
+        v += 2;
+      }
+      if (s.contains('flash')) v += 3;
+      if (s.contains('latest')) v += 1;
+      if (s.contains('deprecated')) v -= 5;
+      if (s.contains('preview') || s.contains('exp')) v -= 1;
+      return v;
+    }
+
+    final sorted = [...pool]..sort(
+        (a, b) => score(b.modelId).compareTo(score(a.modelId)),
+      );
+    return sorted.first.modelId;
   }
 
   /// UI সরলীকরণ: /models এন্ডপয়েন্ট থেকে মডেল তালিকা এনে প্রথম valid
@@ -213,26 +245,54 @@ class ProviderRepository {
       ProviderConfig row, String apiKey) async {
     try {
       final models = await fetchModels(row, apiKey);
-      if (models.isEmpty) return null;
-      final withTools = models.where((m) => m.supportsTools).toList();
-      final pick = withTools.isNotEmpty ? withTools.first : models.first;
-      await _db.setSetting(AppConstants.settingDefaultModel, pick.modelId);
-      return pick.modelId;
+      final pick = pickBestChatModel(models);
+      if (pick == null) return null;
+      await _db.setSetting(AppConstants.settingDefaultModel, pick);
+      return pick;
     } catch (e) {
       AppLog.e('auto-model', e);
       return null;
     }
   }
 
-  /// ছোট একটা কল দিয়ে সংযোগ পরীক্ষা — সফল হলে null, ব্যর্থ হলে ত্রুটি-বার্তা।
+  /// সংযোগ পরীক্ষা — সফল হলে null, ব্যর্থ হলে ত্রুটি-বার্তা।
+  ///
+  /// Gemini ও OpenAI-compatible ফরম্যাটে প্রথমে আসল `GET /models` চালায়
+  /// (hardcoded/deprecated model name-এ আটকে যাওয়া এড়াতে)। /models সফল
+  /// হলে সেরা active chat মডেল স্বয়ংক্রিয়ভাবে বেছে global default হিসেবে
+  /// সেভ করে — তারপর ছোট chat ping দিয়ে streaming যাচাই করে।
   Future<String?> testConnection(
       ProviderConfig row, String apiKey, String modelId) async {
+    final format = normalizeApiFormat(row.apiFormat);
+    var effectiveModel = modelId;
+
+    if (format == 'gemini' || format == 'openai') {
+      try {
+        final models = await fetchModels(row, apiKey);
+        if (models.isEmpty) {
+          return 'Provider /models returned no models — check the API key '
+              'or Base URL.';
+        }
+        final known = models.any((m) => m.modelId == modelId);
+        if (!known) {
+          final best = pickBestChatModel(models);
+          if (best != null) {
+            effectiveModel = best;
+            await _db.setSetting(AppConstants.settingDefaultModel, best);
+          }
+        }
+      } catch (e) {
+        AppLog.e('test-connection', e);
+        return e.toString().replaceFirst('Exception: ', '');
+      }
+    }
+
     try {
       final client = clientFor(
-        apiFormat: normalizeApiFormat(row.apiFormat),
+        apiFormat: format,
         baseUrl: row.baseUrl,
         apiKey: apiKey,
-        modelId: modelId,
+        modelId: effectiveModel,
       );
       final events = await client
           .streamChat(messages: const [

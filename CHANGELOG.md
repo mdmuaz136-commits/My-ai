@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.1+5 — Fix "Instance of 'ResponseBody'" errors + /models-first connection test
+
+### Fixed
+- **"connection failed: Instance of 'ResponseBody'"** — when a streaming request fails with `ResponseType.stream`, `e.response.data` is a `ResponseBody` object whose `toString()` is useless; all three clients (Gemini, OpenAI-compatible, Anthropic) now read the real stream text (`utf8.decoder.bind(body.stream).join()`), parse the provider's actual JSON error message (Gemini `error.message`, OpenAI `error.message`, Anthropic `error.message`), and show it instead
+- New shared helper `lib/data/providers/dio_error.dart` (`describeDioError`) with unit tests covering stream bodies, JSON maps, plain-text bodies, and non-HTTP failures
+
+### Improved
+- **Connection test now verifies `GET /models` first** (Gemini: `GET /v1beta/models?key=...`) before any chat ping, so it fails on the real cause (bad key / wrong URL) instead of a hardcoded or deprecated model name
+- On `/models` success, the best active chat model is auto-selected (tool-capable, embedding/tts/image models excluded, newer stable versions like `gemini-2.5-flash` preferred, deprecated/preview demoted) and saved as the global default
+- Model-fetch and stream errors are surfaced as friendly, human-readable provider messages in the Save & Test snackbar
+
 ## 0.4.0+4 — Groq Whisper Voice Input with Automatic Local Fallback
 
 ### Added

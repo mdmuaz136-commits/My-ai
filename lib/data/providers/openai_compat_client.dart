@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import '../../core/logger.dart';
 import '../../domain/models/models.dart';
 import '../../domain/providers/llm_client.dart';
+import 'dio_error.dart';
 import 'sse_parser.dart';
 
 /// OpenAI-compatible API (Mistral, DeepSeek, OpenRouter, Groq, কাস্টম URL)।
@@ -97,7 +98,7 @@ class OpenAiCompatClient implements LlmClient {
           controller.add(const DoneEvent(stopReason: 'cancelled'));
         } else {
           controller.add(ErrorEvent(
-            _friendlyError(e.response?.data, e.message),
+            await describeDioError(e, fallback: e.message ?? 'Unknown provider error'),
             statusCode: e.response?.statusCode,
           ));
         }
@@ -174,17 +175,6 @@ class OpenAiCompatClient implements LlmClient {
       ));
     }
     return null;
-  }
-
-  static String _friendlyError(dynamic body, String? fallback) {
-    if (body is Map<String, dynamic>) {
-      final err = body['error'];
-      if (err is Map<String, dynamic> && err['message'] is String) {
-        return err['message'] as String;
-      }
-      if (err is String) return err;
-    }
-    return fallback ?? 'Unknown provider error';
   }
 
   /// টেস্টের জন্য public helper — vision payload যাচাই।

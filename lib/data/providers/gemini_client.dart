@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import '../../core/logger.dart';
 import '../../domain/models/models.dart';
 import '../../domain/providers/llm_client.dart';
+import 'dio_error.dart';
 import 'sse_parser.dart';
 
 /// Google Gemini নেটিভ API (streamGenerateContent, SSE)।
@@ -112,7 +113,7 @@ class GeminiClient implements LlmClient {
           controller.add(const DoneEvent(stopReason: 'cancelled'));
         } else {
           controller.add(ErrorEvent(
-            e.response?.data?.toString() ?? e.message ?? 'Gemini error',
+            await describeDioError(e, fallback: e.message ?? 'Gemini error'),
             statusCode: e.response?.statusCode,
           ));
         }
