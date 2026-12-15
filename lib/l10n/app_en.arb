@@ -84,5 +84,8 @@
   "onDeviceNone": "No models downloaded yet.",
   "onDeviceTryLoad": "Try loading",
   "onDeviceDelete": "Delete",
+  "msgCopy": "Copy",
+  "msgRegenerate": "Regenerate",
+  "msgCopied": "Copied to clipboard.",
   "errorGeneric": "Something went wrong. Please try again."
 }

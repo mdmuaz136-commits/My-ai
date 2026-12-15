@@ -84,5 +84,8 @@
   "onDeviceNone": "এখনো কোনো মডেল নামানো হয়নি।",
   "onDeviceTryLoad": "চালানোর চেষ্টা",
   "onDeviceDelete": "মুছে ফেলো",
+  "msgCopy": "কপি",
+  "msgRegenerate": "আবার তৈরি করো",
+  "msgCopied": "ক্লিপবোর্ডে কপি হয়েছে।",
   "errorGeneric": "কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।"
 }

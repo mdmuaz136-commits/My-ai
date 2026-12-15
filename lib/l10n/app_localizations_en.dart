@@ -258,5 +258,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onDeviceDelete => 'Delete';
 
   @override
+  String get msgCopy => 'Copy';
+
+  @override
+  String get msgRegenerate => 'Regenerate';
+
+  @override
+  String get msgCopied => 'Copied to clipboard.';
+
+  @override
   String get errorGeneric => 'Something went wrong. Please try again.';
 }

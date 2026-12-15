@@ -257,5 +257,14 @@ class AppLocalizationsBn extends AppLocalizations {
   String get onDeviceDelete => 'মুছে ফেলো';
 
   @override
+  String get msgCopy => 'কপি';
+
+  @override
+  String get msgRegenerate => 'আবার তৈরি করো';
+
+  @override
+  String get msgCopied => 'ক্লিপবোর্ডে কপি হয়েছে।';
+
+  @override
   String get errorGeneric => 'কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।';
 }

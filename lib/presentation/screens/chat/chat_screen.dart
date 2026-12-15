@@ -1,4 +1,6 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme/app_colors.dart';
@@ -199,7 +201,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     });
     final widgets = <Widget>[
       for (final a in chat.activity) _ActivityBlock(item: a),
-      for (final m in chat.messages) _MessageBlock(message: m),
+      for (final m in chat.messages)
+        _MessageBlock(
+          message: m,
+          onRegenerate: m.role == 'assistant' && !chat.busy
+              ? () => ref.read(chatControllerProvider.notifier).regenerate()
+              : null,
+        ),
     ];
     return ListView(
       controller: _scroll,
@@ -217,7 +225,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           children: [
             IconButton(
               tooltip: l.attachTooltip,
-              onPressed: () => _snack(l.comingSoon(3)),
+              onPressed: busy ? null : _pickAttachment,
               icon: const Icon(Icons.add_circle_outline),
             ),
             Expanded(
@@ -253,6 +261,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _pickAttachment() async {
+    final l = AppLocalizations.of(context)!;
+    try {
+      final res = await FilePicker.platform.pickFiles(type: FileType.any);
+      final file = res?.files.single;
+      if (file == null) return;
+      await ref.read(chatControllerProvider.notifier).sendAttachment(file);
+    } catch (e) {
+      _snack('${l.errorGeneric} ($e)');
+    }
   }
 
   void _send(String text) {
@@ -368,9 +388,10 @@ class _ActivityBlock extends StatelessWidget {
 
 /// এক মেসেজ-ব্লক: বাবল নেই, পুরো প্রস্থে।
 class _MessageBlock extends StatelessWidget {
-  const _MessageBlock({required this.message});
+  const _MessageBlock({required this.message, this.onRegenerate});
 
   final ChatMessageView message;
+  final VoidCallback? onRegenerate;
 
   @override
   Widget build(BuildContext context) {
@@ -381,12 +402,24 @@ class _MessageBlock extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            isUser ? 'You' : 'Seek Hunter',
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: isUser ? AppColors.textSecondaryDark : AppColors.accentBlue,
-              fontWeight: FontWeight.w600,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  isUser ? 'You' : 'Seek Hunter',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color:
+                        isUser ? AppColors.textSecondaryDark : AppColors.accentBlue,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              if (!message.isStreaming && message.content.isNotEmpty)
+                _MessageActions(
+                  content: message.content,
+                  onRegenerate: isUser ? null : onRegenerate,
+                ),
+            ],
           ),
           const SizedBox(height: 4),
           SelectableText(
@@ -452,6 +485,39 @@ class _ModelPickerChipState extends ConsumerState<_ModelPickerChip> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// M3: মেসেজ অ্যাকশন — কপি, আর assistant উত্তরে regenerate।
+class _MessageActions extends StatelessWidget {
+  const _MessageActions({required this.content, this.onRegenerate});
+
+  final String content;
+  final VoidCallback? onRegenerate;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    return PopupMenuButton<String>(
+      padding: EdgeInsets.zero,
+      iconSize: 16,
+      icon: const Icon(Icons.more_horiz, color: AppColors.textSecondaryDark),
+      onSelected: (v) {
+        if (v == 'copy') {
+          Clipboard.setData(ClipboardData(text: content));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(l.msgCopied)),
+          );
+        } else if (v == 'regen') {
+          onRegenerate?.call();
+        }
+      },
+      itemBuilder: (_) => [
+        PopupMenuItem(value: 'copy', child: Text(l.msgCopy)),
+        if (onRegenerate != null)
+          PopupMenuItem(value: 'regen', child: Text(l.msgRegenerate)),
+      ],
     );
   }
 }

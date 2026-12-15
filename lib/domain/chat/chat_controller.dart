@@ -1,12 +1,15 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:drift/drift.dart' show OrderingTerm, Value;
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/db/database.dart';
 import '../../data/providers/provider_repository.dart';
 import '../../data/secure/secure_storage.dart';
 import '../models/models.dart';
+import '../providers/llm_client.dart';
 import '../tools/ask_user_tool.dart';
 import '../tools/file_tools.dart';
 import '../tools/tool.dart';
@@ -208,23 +211,11 @@ class ChatController extends AsyncNotifier<ChatState> {
     await db.addMessage(chatId: chatId, role: 'user', content: text);
 
     try {
-      final model = s.modelRef ?? await _defaultModel();
-      if (model == null) {
+      final candidates = await _clientCandidates(s.modelRef);
+      if (candidates.isEmpty) {
         _finish('No provider configured yet. Add one from Settings → AI providers.');
         return;
       }
-      final provider =
-          await ref.read(providerRepositoryProvider).loadProvider(model.providerId);
-      if (provider == null) {
-        _finish('Provider or API key missing for model ${model.modelId}.');
-        return;
-      }
-      final client = ProviderRepository.clientFor(
-        apiFormat: provider.apiFormat,
-        baseUrl: provider.row.baseUrl,
-        apiKey: provider.apiKey,
-        modelId: model.modelId,
-      );
 
       final registry = _buildRegistry();
       final memory = MemoryManager();
@@ -237,62 +228,83 @@ class ChatController extends AsyncNotifier<ChatState> {
         matchedSkills: await skills.matchToTask(text),
       );
 
-      final loop = AgentLoop(
-        client: client,
-        registry: registry,
-        gate: PermissionGate(),
-        requestApproval: _requestApproval,
-        autonomyMode: _current().autonomy,
-      );
-
-      final history = [
+      var history = [
         for (final m in s.messages)
           LlmMessage(role: m.role, content: m.content),
       ];
 
-      final buffer = StringBuffer();
+      String? lastError;
       Usage? usage;
-      await for (final ev in loop.run(
-        systemPrompt: prompt.systemMessage,
-        history: history,
-        userMessage: text,
-        options: LlmOptions(cancelToken: _cancel),
-      )) {
-        switch (ev) {
-          case AgentTextDelta():
-            buffer.write(ev.delta);
-            _updateAssistant(buffer.toString(), isStreaming: true);
-          case AgentThinkingDelta():
-            break; // M3: আলাদা thinking ব্লকে দেখানো হবে
-          case PlanUpdated():
-            _upsertPlan(ev.items);
-          case AgentToolStarted():
-            _upsertTool(ToolActivity(
-              callId: ev.call.id,
-              name: ev.call.name,
-              argsPreview: _previewArgs(ev.call.arguments),
-              status: ev.approved
-                  ? ToolChipStatus.running
-                  : ToolChipStatus.denied,
-            ));
-          case AgentToolResult():
-            _upsertTool(ToolActivity(
-              callId: ev.call.id,
-              name: ev.call.name,
-              argsPreview: _previewArgs(ev.call.arguments),
-              status: ev.isError ? ToolChipStatus.error : ToolChipStatus.done,
-              output: ev.output,
-            ));
-          case AgentUsage():
-            usage = ev.usage;
-            await _logUsage(chatId, model, ev.usage);
-          case AgentFinished():
-            if (ev.error != null) {
-              _finish('${buffer.isEmpty ? '' : '$buffer\n\n'}⚠️ ${ev.error}',
-                  usage: usage);
-              return;
-            }
+      var buffer = StringBuffer();
+
+      // M3: fallback তালিকা — 429/5xx/নেটওয়ার্ক এররে পরের প্রোভাইডারে
+      // exponential backoff (1s, 2s, 4s…) দিয়ে সরে যাওয়া।
+      for (var attempt = 0; attempt < candidates.length; attempt++) {
+        final (client, attemptModel) = candidates[attempt];
+        history = await _maybeSummarize(history, client);
+        final loop = AgentLoop(
+          client: client,
+          registry: registry,
+          gate: PermissionGate(),
+          requestApproval: _requestApproval,
+          autonomyMode: _current().autonomy,
+        );
+
+        buffer = StringBuffer();
+        usage = null;
+        String? error;
+        await for (final ev in loop.run(
+          systemPrompt: prompt.systemMessage,
+          history: history,
+          userMessage: text,
+          options: LlmOptions(cancelToken: _cancel),
+        )) {
+          switch (ev) {
+            case AgentTextDelta():
+              buffer.write(ev.delta);
+              _updateAssistant(buffer.toString(), isStreaming: true);
+            case AgentThinkingDelta():
+              break; // thinking আলাদা ব্লকে দেখানো হবে
+            case PlanUpdated():
+              _upsertPlan(ev.items);
+            case AgentToolStarted():
+              _upsertTool(ToolActivity(
+                callId: ev.call.id,
+                name: ev.call.name,
+                argsPreview: _previewArgs(ev.call.arguments),
+                status: ev.approved
+                    ? ToolChipStatus.running
+                    : ToolChipStatus.denied,
+              ));
+            case AgentToolResult():
+              _upsertTool(ToolActivity(
+                callId: ev.call.id,
+                name: ev.call.name,
+                argsPreview: _previewArgs(ev.call.arguments),
+                status: ev.isError ? ToolChipStatus.error : ToolChipStatus.done,
+                output: ev.output,
+              ));
+            case AgentUsage():
+              usage = ev.usage;
+              await _logUsage(chatId, attemptModel, ev.usage);
+            case AgentFinished():
+              if (ev.error != null) error = ev.error;
+          }
         }
+
+        if (error == null) {
+          lastError = null;
+          break;
+        }
+        lastError = error;
+        if (buffer.isNotEmpty) break; // আংশিক উত্তর এসেছে — রিট্রাই নয়
+        if (attempt == candidates.length - 1 || !isRetryableError(error)) break;
+        await Future<void>.delayed(Duration(seconds: 1 << attempt));
+      }
+
+      if (lastError != null && buffer.isEmpty) {
+        _finish('⚠️ $lastError', usage: usage);
+        return;
       }
       final rawFinal = buffer.toString().isEmpty ? '(done)' : buffer.toString();
       // §5.1: <memory_save>/<skill_save> distillation (মেমরি আপডেট auto-approve)।
@@ -307,6 +319,150 @@ class ChatController extends AsyncNotifier<ChatState> {
     } catch (e) {
       _finish('⚠️ $e');
     }
+  }
+
+  /// নির্বাচিত মডেল আগে, তারপর বাকি কনফিগ করা প্রোভাইডাররা — fallback ক্রম।
+  Future<List<(LlmClient, ModelRef)>> _clientCandidates(ModelRef? model) async {
+    final repo = ref.read(providerRepositoryProvider);
+    final providers = await repo.listProviders();
+    final defaultModel = await ref.read(appDatabaseProvider).getSetting('default_model');
+    final fallbackModel = (defaultModel == null || defaultModel.isEmpty)
+        ? 'default'
+        : defaultModel;
+    final out = <(LlmClient, ModelRef)>[];
+    Future<void> add(int providerId, String modelId) async {
+      final p = await repo.loadProvider(providerId);
+      if (p == null) return;
+      out.add((
+        ProviderRepository.clientFor(
+          apiFormat: p.apiFormat,
+          baseUrl: p.row.baseUrl,
+          apiKey: p.apiKey,
+          modelId: modelId,
+        ),
+        ModelRef(providerId: providerId, modelId: modelId),
+      ));
+    }
+
+    if (model != null) await add(model.providerId, model.modelId);
+    for (final row in providers) {
+      if (model != null && row.id == model.providerId) continue;
+      await add(row.id, fallbackModel);
+    }
+    return out;
+  }
+
+  static const _summaryThresholdChars = 24000;
+
+  /// M3: কনটেক্সট উইন্ডোর কাছাকাছি গেলে পুরনো অর্ধেক সারসংক্ষেপ করে ছোট করা।
+  Future<List<LlmMessage>> _maybeSummarize(
+      List<LlmMessage> history, LlmClient client) async {
+    final totalChars = history.fold<int>(0, (n, m) => n + m.content.length);
+    if (totalChars < _summaryThresholdChars || history.length < 4) {
+      return history;
+    }
+    final cut = history.length ~/ 2;
+    final transcript =
+        history.sublist(0, cut).map((m) => '${m.role}: ${m.content}').join('\n');
+    try {
+      final sb = StringBuffer();
+      await for (final ev in client.streamChat(
+        messages: [
+          const LlmMessage(
+              role: 'system',
+              content: 'Summarise the conversation so far in under 300 words, '
+                  'keeping facts, decisions and open tasks.'),
+          LlmMessage(role: 'user', content: transcript),
+        ],
+        options: const LlmOptions(maxTokens: 512),
+      )) {
+        if (ev is TextDelta) sb.write(ev.delta);
+        if (ev is ErrorEvent) return history;
+      }
+      final summary = sb.toString().trim();
+      if (summary.isEmpty) return history;
+      return [
+        LlmMessage(
+            role: 'system',
+            content: 'Earlier conversation summary: $summary'),
+        ...history.sublist(cut),
+      ];
+    } catch (_) {
+      return history;
+    }
+  }
+
+  static final RegExp _retryable =
+      RegExp(r'429|5\d\d|timeout|timed out|connection|socket|unavailable|overloaded',
+          caseSensitive: false);
+
+  static bool isRetryableError(String error) => _retryable.hasMatch(error);
+
+  /// M3: শেষ উত্তর বাদ দিয়ে শেষ user মেসেজ আবার পাঠানো।
+  Future<void> regenerate() async {
+    final s = _current();
+    if (s.busy || s.messages.isEmpty) return;
+    String? lastUser;
+    for (final m in s.messages.reversed) {
+      if (m.role == 'user') {
+        lastUser = m.content;
+        break;
+      }
+      if (m.role != 'assistant') break;
+    }
+    if (lastUser == null) return;
+
+    final db = ref.read(appDatabaseProvider);
+    final chatId = s.chatId;
+    if (chatId != null) {
+      final rows = await (db.select(db.messages)
+            ..where((m) => m.chatId.equals(chatId))
+            ..orderBy([(m) => OrderingTerm.desc(m.createdAt)]))
+          .get();
+      for (final r in rows) {
+        if (r.role == 'user') {
+          await (db.delete(db.messages)..where((x) => x.id.equals(r.id))).go();
+          break;
+        }
+        if (r.role == 'assistant') {
+          await (db.delete(db.messages)..where((x) => x.id.equals(r.id))).go();
+        }
+      }
+    }
+
+    final kept = <ChatMessageView>[];
+    var dropping = true;
+    for (final m in s.messages.reversed) {
+      if (dropping && (m.role == 'assistant' || m.role == 'user')) continue;
+      dropping = false;
+      kept.insert(0, m);
+    }
+    state = AsyncData(s.copyWith(messages: kept));
+    await send(lastUser);
+  }
+
+  /// M3: attachment — টেক্সট-জাত ফাইল প্রম্পটে সরাসরি যুক্ত হয়;
+  /// ছবি/PDF-এর ভেতরের কনটেন্ট এই বিল্ড পড়তে পারে না — সেটা সৎভাবে জানানো হয়।
+  Future<void> sendAttachment(PlatformFile file) async {
+    final name = file.name;
+    final ext = name.split('.').last.toLowerCase();
+    const textExts = {
+      'txt', 'md', 'dart', 'py', 'js', 'ts', 'json', 'yaml', 'yml',
+      'html', 'css', 'csv', 'log', 'kt', 'java', 'sh', 'toml', 'xml',
+    };
+    String content;
+    try {
+      if (textExts.contains(ext) && file.path != null) {
+        final body = await File(file.path!).readAsString();
+        content = 'Attached file `$name`:\n```\n$body\n```';
+      } else {
+        content = '[Attachment: $name — this build can read text files only; '
+            'binary attachments (images/PDF) are stored but not parsed yet.]';
+      }
+    } catch (e) {
+      content = '[Attachment: $name — could not read file: $e]';
+    }
+    await send(content);
   }
 
   void stop() => _cancel?.cancel();
@@ -387,13 +543,6 @@ class ChatController extends AsyncNotifier<ChatState> {
     var v = first.value.toString();
     if (v.length > 40) v = '${v.substring(0, 40)}…';
     return '${first.key}: $v';
-  }
-
-  Future<ModelRef?> _defaultModel() async {
-    final providers =
-        await ref.read(providerRepositoryProvider).listProviders();
-    if (providers.isEmpty) return null;
-    return ModelRef(providerId: providers.first.id, modelId: 'default');
   }
 
   String _titleFrom(String text) {

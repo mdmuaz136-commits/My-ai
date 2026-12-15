@@ -563,6 +563,24 @@ abstract class AppLocalizations {
   /// **'Delete'**
   String get onDeviceDelete;
 
+  /// No description provided for @msgCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get msgCopy;
+
+  /// No description provided for @msgRegenerate.
+  ///
+  /// In en, this message translates to:
+  /// **'Regenerate'**
+  String get msgRegenerate;
+
+  /// No description provided for @msgCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied to clipboard.'**
+  String get msgCopied;
+
   /// No description provided for @errorGeneric.
   ///
   /// In en, this message translates to:
