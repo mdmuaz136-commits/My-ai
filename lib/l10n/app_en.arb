@@ -91,5 +91,7 @@
   "settingsSoulHint": "Leave empty to use the built-in SOUL prompt",
   "commonCancel": "Cancel",
   "commonSave": "Save",
+  "voiceNotAvailable": "Voice input is not available on this device.",
+  "pdfExtractFailed": "Could not read the PDF.",
   "errorGeneric": "Something went wrong. Please try again."
 }

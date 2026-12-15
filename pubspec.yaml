@@ -29,6 +29,9 @@ dependencies:
   # Networking (used from M2 for provider streaming)
   dio: ^5.7.0
 
+  # Upgrade 3: voice input (bn-BD / en-US speech-to-text)
+  speech_to_text: ^7.5.0
+
   # Upgrade 1: tar.gz rootfs extraction for the built-in Linux sandbox
   archive: ^4.7.1
 

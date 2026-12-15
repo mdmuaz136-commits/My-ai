@@ -605,6 +605,18 @@ abstract class AppLocalizations {
   /// **'Save'**
   String get commonSave;
 
+  /// No description provided for @voiceNotAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice input is not available on this device.'**
+  String get voiceNotAvailable;
+
+  /// No description provided for @pdfExtractFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read the PDF.'**
+  String get pdfExtractFailed;
+
   /// No description provided for @errorGeneric.
   ///
   /// In en, this message translates to:

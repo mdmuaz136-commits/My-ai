@@ -38,6 +38,15 @@ class GeminiClient implements LlmClient {
     return u;
   }
 
+  /// টেস্টের জন্য public helper — Gemini parts (inlineData সহ) যাচাই।
+  static List<Map<String, dynamic>> encodePartsPublic(LlmMessage m) => [
+        {'text': m.content},
+        for (final img in m.images)
+          {
+            'inlineData': {'mimeType': img.mimeType, 'data': img.base64},
+          },
+      ];
+
   @override
   Stream<LlmEvent> streamChat({
     required List<LlmMessage> messages,
@@ -59,6 +68,13 @@ class GeminiClient implements LlmClient {
                     'role': m.role == 'assistant' ? 'model' : 'user',
                     'parts': [
                       {'text': m.content},
+                      for (final img in m.images)
+                        {
+                          'inlineData': {
+                            'mimeType': img.mimeType,
+                            'data': img.base64,
+                          },
+                        },
                     ],
                   },
             ],

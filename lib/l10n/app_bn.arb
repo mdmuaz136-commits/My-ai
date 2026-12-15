@@ -91,5 +91,7 @@
   "settingsSoulHint": "খালি রাখলে বিল্ট-ইন SOUL প্রম্পট চলবে",
   "commonCancel": "বাতিল",
   "commonSave": "সেভ",
+  "voiceNotAvailable": "এই ডিভাইসে ভয়েস ইনপুট চলছে না।",
+  "pdfExtractFailed": "PDF পড়া গেল না।",
   "errorGeneric": "কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।"
 }

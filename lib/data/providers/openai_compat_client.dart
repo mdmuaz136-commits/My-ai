@@ -187,6 +187,11 @@ class OpenAiCompatClient implements LlmClient {
     return fallback ?? 'Unknown provider error';
   }
 
+  /// টেস্টের জন্য public helper — vision payload যাচাই।
+  static List<Map<String, dynamic>> encodeMessagesPublic(
+          List<LlmMessage> msgs) =>
+      _encodeMessages(msgs);
+
   static List<Map<String, dynamic>> _encodeMessages(List<LlmMessage> msgs) {
     return [
       for (final m in msgs)
@@ -211,6 +216,18 @@ class OpenAiCompatClient implements LlmClient {
             'role': 'tool',
             'tool_call_id': m.toolCallId,
             'content': m.content,
+          }
+        else if (m.images.isNotEmpty)
+          {
+            'role': m.role,
+            'content': [
+              {'type': 'text', 'text': m.content},
+              for (final img in m.images)
+                {
+                  'type': 'image_url',
+                  'image_url': {'url': 'data:${img.mimeType};base64,${img.base64}'},
+                },
+            ],
           }
         else
           {'role': m.role, 'content': m.content},

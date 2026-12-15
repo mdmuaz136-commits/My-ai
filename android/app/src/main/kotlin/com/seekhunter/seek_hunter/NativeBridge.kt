@@ -116,6 +116,11 @@ object NativeBridge {
                     ctx.startActivity(intent)
                     result.success(true)
                 }
+                "pdf_extract_text" -> {
+                    result.success(extractPdfText(
+                        call.argument<String>("path") ?: "",
+                        call.argument<Number>("maxChars")?.toInt() ?: 20000))
+                }
                 "sandbox_info" -> {
                     result.success(mapOf(
                         "filesDir" to ctx.filesDir.absolutePath,
@@ -129,6 +134,33 @@ object NativeBridge {
             }
         } catch (e: Exception) {
             result.error("NATIVE_ERROR", e.message, null)
+        }
+    }
+
+    /** Upgrade 2: PDF থেকে পেজ-বাই-পেজ টেক্সট (pdfbox-android)। */
+    private fun extractPdfText(path: String, maxChars: Int): String {
+        return try {
+            com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(ctx)
+            val doc = com.tom_roush.pdfbox.pdmodel.PDDocument(java.io.File(path))
+            try {
+                val stripper = com.tom_roush.pdfbox.text.PDFTextStripper()
+                val sb = StringBuilder()
+                var page = 1
+                while (page <= doc.numberOfPages && sb.length < maxChars) {
+                    stripper.startPage = page
+                    stripper.endPage = page
+                    sb.append("----- Page $page -----\n")
+                    sb.append(stripper.getText(doc).trim())
+                    sb.append("\n")
+                    page++
+                }
+                val out = sb.toString()
+                if (out.length > maxChars) out.substring(0, maxChars) + "\n…[truncated]" else out
+            } finally {
+                doc.close()
+            }
+        } catch (e: Exception) {
+            "ERROR: ${e.message}"
         }
     }
 }

@@ -24,6 +24,14 @@ class ModelRef {
 }
 
 /// চ্যাট মেসেজ (মডেলে পাঠানোর রূপ)।
+/// Upgrade 2: ইমেজ (vision) অ্যাটাচমেন্ট — base64 + mime type।
+class LlmImage {
+  const LlmImage({required this.base64, required this.mimeType});
+
+  final String base64;
+  final String mimeType;
+}
+
 class LlmMessage {
   const LlmMessage({
     required this.role,
@@ -31,6 +39,7 @@ class LlmMessage {
     this.toolCallId,
     this.toolName,
     this.toolCalls = const [],
+    this.images = const [],
   });
 
   final String role; // user | assistant | system | tool
@@ -38,6 +47,7 @@ class LlmMessage {
   final String? toolCallId; // role == 'tool' হলে কোন কলের উত্তর
   final String? toolName;
   final List<ToolCall> toolCalls; // role == 'assistant' হলে মডেলের কল-অনুরোধ
+  final List<LlmImage> images; // Upgrade 2: user মেসেজের সাথে ছবি
 }
 
 /// মডেলের টুল-কল অনুরোধ।

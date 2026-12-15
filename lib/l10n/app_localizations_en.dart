@@ -280,5 +280,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonSave => 'Save';
 
   @override
+  String get voiceNotAvailable =>
+      'Voice input is not available on this device.';
+
+  @override
+  String get pdfExtractFailed => 'Could not read the PDF.';
+
+  @override
   String get errorGeneric => 'Something went wrong. Please try again.';
 }

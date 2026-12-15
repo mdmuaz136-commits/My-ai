@@ -59,6 +59,11 @@ class NativeBridge {
   Future<bool> callStart(String number) async =>
       await _call('call_start', {'number': number}) == true;
 
+  /// Upgrade 2: PDF থেকে পেজ-বাই-পেজ টেক্সট (Android pdfbox ব্রিজ)।
+  Future<String?> extractPdfText(String path, {int maxChars = 20000}) =>
+      _call('pdf_extract_text', {'path': path, 'maxChars': maxChars})
+          .then((v) => v?.toString());
+
   Future<Map<String, String>?> sandboxInfo() async {
     final v = await _call('sandbox_info', {});
     if (v is Map) {

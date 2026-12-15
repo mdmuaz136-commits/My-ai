@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show OrderingTerm, Value;
@@ -8,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/constants.dart';
 import '../../core/error_messages.dart';
 import '../../data/db/database.dart';
+import '../../data/native/native_bridge.dart';
 import '../../data/providers/provider_repository.dart';
 import '../../data/secure/secure_storage.dart';
 import '../models/models.dart';
@@ -110,6 +112,7 @@ class ChatState {
     this.modelRef,
     this.autonomy = AutonomyMode.smart,
     this.pendingApproval,
+    this.pendingAttachments = const [],
   });
 
   final int? chatId;
@@ -122,6 +125,9 @@ class ChatState {
   /// অনুমোদনের অপেক্ষায় থাকা অনুরোধ → Bottom Sheet দেখায়।
   final ApprovalRequest? pendingApproval;
 
+  /// Upgrade 2: পরের মেসেজের সাথে যাওয়া অ্যাটাচমেন্ট (ছবি/PDF)।
+  final List<PendingAttachment> pendingAttachments;
+
   ChatState copyWith({
     int? chatId,
     List<ChatMessageView>? messages,
@@ -130,7 +136,9 @@ class ChatState {
     ModelRef? modelRef,
     AutonomyMode? autonomy,
     ApprovalRequest? pendingApproval,
+    List<PendingAttachment>? pendingAttachments,
     bool clearApproval = false,
+    bool clearAttachments = false,
   }) {
     return ChatState(
       chatId: chatId ?? this.chatId,
@@ -141,8 +149,30 @@ class ChatState {
       autonomy: autonomy ?? this.autonomy,
       pendingApproval:
           clearApproval ? null : (pendingApproval ?? this.pendingApproval),
+      pendingAttachments: clearAttachments
+          ? const []
+          : (pendingAttachments ?? this.pendingAttachments),
     );
   }
+}
+
+/// Upgrade 2: ইনপুট বারের উপরে চিপ হিসেবে দেখানো অ্যাটাচমেন্ট।
+class PendingAttachment {
+  const PendingAttachment({
+    required this.name,
+    required this.kind, // 'image' | 'pdf' | 'text'
+    this.path,
+    this.base64,
+    this.mimeType,
+    this.extractedText,
+  });
+
+  final String name;
+  final String kind;
+  final String? path;
+  final String? base64; // image
+  final String? mimeType; // image
+  final String? extractedText; // pdf
 }
 
 /// Hermes-চালিত চ্যাট কন্ট্রোলার।
@@ -196,25 +226,63 @@ class ChatController extends AsyncNotifier<ChatState> {
 
   Future<void> send(String text) async {
     final s = _current();
-    if (s.busy || text.trim().isEmpty) return;
+    if (s.busy || (text.trim().isEmpty && s.pendingAttachments.isEmpty)) return;
     final db = ref.read(appDatabaseProvider);
 
     final chatId = s.chatId ?? await db.createChat(title: _titleFrom(text));
+    final attachments = s.pendingAttachments;
     state = AsyncData(s.copyWith(
       chatId: chatId,
       busy: true,
       messages: [
         ...s.messages,
-        ChatMessageView(role: 'user', content: text),
+        ChatMessageView(
+            role: 'user',
+            content: text.isEmpty && attachments.isNotEmpty
+                ? "[attachments: ${attachments.map((a) => a.name).join(', ')}]"
+                : text),
         ChatMessageView(role: 'assistant', content: '', isStreaming: true),
       ],
       activity: [],
+      clearAttachments: true,
     ));
     _cancel = CancelSignal();
-    await db.addMessage(chatId: chatId, role: 'user', content: text);
+
+    // PDF → pdfbox দিয়ে পেজ-বাই-পেজ টেক্সট (নেটিভ ব্রিজ)।
+    final pdfParts = <String>[];
+    for (final a in attachments) {
+      if (a.kind == 'pdf' && a.path != null) {
+        final pdfText = await _extractPdfText(a.path!, a.name);
+        pdfParts.add('Attached PDF `${a.name}`:\n$pdfText');
+      }
+    }
+
+    final effectiveText = [
+      if (text.trim().isNotEmpty) text.trim(),
+      ...pdfParts,
+      if (text.trim().isEmpty && pdfParts.isEmpty && attachments.isNotEmpty)
+        "[attachments: ${attachments.map((a) => a.name).join(', ')}]",
+    ].join('\n\n');
+
+    await db.addMessage(
+        chatId: chatId,
+        role: 'user',
+        content: effectiveText.isEmpty
+            ? '(empty message)'
+            : effectiveText);
 
     try {
       final candidates = await _clientCandidates(s.modelRef);
+      final userMessage = effectiveText.isEmpty && attachments.isEmpty
+          ? ''
+          : (effectiveText.isEmpty
+              ? "[attachments: ${attachments.map((a) => a.name).join(', ')}]"
+              : effectiveText);
+      final images = [
+        for (final a in attachments)
+          if (a.kind == 'image' && a.base64 != null)
+            LlmImage(base64: a.base64!, mimeType: a.mimeType ?? 'image/jpeg'),
+      ];
       if (candidates.isEmpty) {
         _finish('No provider configured yet. Add one from Settings → AI providers.');
         return;
@@ -228,8 +296,8 @@ class ChatController extends AsyncNotifier<ChatState> {
         deviceContext: 'Seek Hunter v0.1 on Android (M-build)',
         soulPrompt: await _soulPrompt(),
         tools: registry.specs(),
-        memoryNotes: await memory.retrieve(text),
-        matchedSkills: await skills.matchToTask(text),
+        memoryNotes: await memory.retrieve(userMessage),
+        matchedSkills: await skills.matchToTask(userMessage),
       );
 
       var history = [
@@ -260,8 +328,9 @@ class ChatController extends AsyncNotifier<ChatState> {
         await for (final ev in loop.run(
           systemPrompt: prompt.systemMessage,
           history: history,
-          userMessage: text,
+          userMessage: userMessage,
           options: LlmOptions(cancelToken: _cancel),
+          images: images,
         )) {
           switch (ev) {
             case AgentTextDelta():
@@ -466,26 +535,90 @@ class ChatController extends AsyncNotifier<ChatState> {
 
   /// M3: attachment — টেক্সট-জাত ফাইল প্রম্পটে সরাসরি যুক্ত হয়;
   /// ছবি/PDF-এর ভেতরের কনটেন্ট এই বিল্ড পড়তে পারে না — সেটা সৎভাবে জানানো হয়।
+  /// Upgrade 2: attachment নিয়ে pending চিপে রাখা — পরের মেসেজের সাথে যাবে।
+  /// ছবি → vision মডেলে base64 হয়ে যায়; PDF → pdfbox দিয়ে পেজ-বাই-পেজ টেক্সট।
   Future<void> sendAttachment(PlatformFile file) async {
     final name = file.name;
     final ext = name.split('.').last.toLowerCase();
+    final path = file.path;
+
+    if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'].contains(ext) &&
+        path != null) {
+      final bytes = await File(path).readAsBytes();
+      final mime = switch (ext) {
+        'png' => 'image/png',
+        'gif' => 'image/gif',
+        'webp' => 'image/webp',
+        'bmp' => 'image/bmp',
+        _ => 'image/jpeg',
+      };
+      final modelId = _current().modelRef?.modelId ?? '';
+      if (!modelSupportsVision(modelId)) {
+        _attachmentWarning = 'ছবি যুক্ত হয়েছে, কিন্তু চালু মডেল ($modelId) '
+            'হয়তো ছবি বোঝে না — vision-capable মডেল বেছে নিন।';
+      }
+      state = AsyncData(_current().copyWith(
+        pendingAttachments: [
+          ..._current().pendingAttachments,
+          PendingAttachment(
+            name: name,
+            kind: 'image',
+            path: path,
+            base64: base64Encode(bytes),
+            mimeType: mime,
+          ),
+        ],
+      ));
+      return;
+    }
+
+    if (ext == 'pdf' && path != null) {
+      state = AsyncData(_current().copyWith(
+        pendingAttachments: [
+          ..._current().pendingAttachments,
+          PendingAttachment(name: name, kind: 'pdf', path: path),
+        ],
+      ));
+      return;
+    }
+
     const textExts = {
       'txt', 'md', 'dart', 'py', 'js', 'ts', 'json', 'yaml', 'yml',
       'html', 'css', 'csv', 'log', 'kt', 'java', 'sh', 'toml', 'xml',
     };
     String content;
     try {
-      if (textExts.contains(ext) && file.path != null) {
-        final body = await File(file.path!).readAsString();
+      if (textExts.contains(ext) && path != null) {
+        final body = await File(path).readAsString();
         content = 'Attached file `$name`:\n```\n$body\n```';
       } else {
-        content = '[Attachment: $name — this build can read text files only; '
-            'binary attachments (images/PDF) are stored but not parsed yet.]';
+        content = '[Attachment: $name — unsupported type; this build parses '
+            'images (vision models), PDFs and text files.]';
       }
     } catch (e) {
       content = '[Attachment: $name — could not read file: $e]';
     }
     await send(content);
+  }
+
+  /// UI পড়ে সতর্কবার্তা দেখায় (ছবি অ্যাটাচ করা হলে vision-হীন মডেলে)।
+  String? get attachmentWarning => _attachmentWarning;
+  String? _attachmentWarning;
+
+  void clearAttachments() {
+    state = AsyncData(_current().copyWith(clearAttachments: true));
+  }
+
+  /// PDF টেক্সট নেয়া — Android-এ pdfbox নেটিভ ব্রিজ; না চললে সৎ এরর।
+  Future<String> _extractPdfText(String path, String name) async {
+    final bridge = NativeBridge();
+    try {
+      final out = await bridge.extractPdfText(path) ?? '';
+      if (out.startsWith('ERROR:')) return '[PDF $name: $out]';
+      return out;
+    } catch (e) {
+      return '[PDF $name: could not extract text — $e]';
+    }
   }
 
   void stop() => _cancel?.cancel();

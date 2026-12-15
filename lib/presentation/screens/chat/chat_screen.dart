@@ -1,6 +1,9 @@
+import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:speech_to_text/speech_to_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme/app_colors.dart';
@@ -20,6 +23,10 @@ class ChatScreen extends ConsumerStatefulWidget {
 }
 
 class _ChatScreenState extends ConsumerState<ChatScreen> {
+  final _speech = SpeechToText();
+  bool _speechReady = false;
+  bool _listening = false;
+
   final _controller = TextEditingController();
   final _scroll = ScrollController();
 
@@ -221,8 +228,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
-        child: Row(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
+            if (chat.pendingAttachments.isNotEmpty)
+              _AttachmentChips(chat: chat),
+            Row(
+              children: [
             IconButton(
               tooltip: l.attachTooltip,
               onPressed: busy ? null : _pickAttachment,
@@ -240,8 +252,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             ),
             IconButton(
               tooltip: l.voiceTooltip,
-              onPressed: () => _snack(l.comingSoon(3)),
-              icon: const Icon(Icons.mic_none_outlined),
+              onPressed: busy ? null : _toggleVoice,
+              icon: _listening
+                  ? const Icon(Icons.mic, color: AppColors.danger)
+                  : const Icon(Icons.mic_none_outlined),
             ),
             const _ModelPickerChip(),
             const SizedBox(width: 4),
@@ -257,9 +271,60 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     onPressed: () => _send(_controller.text),
                     icon: const Icon(Icons.send_outlined, size: 20),
                   ),
+              ],
+            ),
           ],
         ),
       ),
+    );
+  }
+
+  /// Upgrade 3: ভয়েস ইনপুট — অ্যাপের ভাষা বাংলা হলে bn-BD, নাহলে en-US।
+  /// লাইভ partial টেক্সট ইনপুট বক্সে স্ট্রিম হয়।
+  Future<void> _toggleVoice() async {
+    if (_listening) {
+      await _speech.stop();
+      setState(() => _listening = false);
+      return;
+    }
+    if (!_speechReady) {
+      try {
+        _speechReady = await _speech.initialize(
+          onError: (_) => setState(() => _listening = false),
+        );
+      } catch (_) {
+        _speechReady = false;
+      }
+    }
+    if (!_speechReady) {
+      _snack(AppLocalizations.of(context)!.voiceNotAvailable);
+      return;
+    }
+    final isBn =
+        AppLocalizations.of(context)!.localeName.startsWith('bn');
+    final localeId = isBn ? 'bn-BD' : 'en-US';
+    final availableLocales = await _speech.locales();
+    final hasLocale =
+        availableLocales.any((x) => x.localeId.startsWith(isBn ? 'bn' : 'en'));
+    setState(() => _listening = true);
+    await _speech.listen(
+      localeId: hasLocale ? localeId : 'en-US',
+      listenOptions: SpeechListenOptions(
+        partialResults: true,
+        cancelOnError: true,
+        listenMode: ListenMode.dictation,
+      ),
+      onResult: (result) {
+        setState(() {
+          _controller.text = result.recognizedWords;
+          _controller.selection = TextSelection.fromPosition(
+            TextPosition(offset: _controller.text.length),
+          );
+        });
+        if (result.finalResult && !_speech.isListening) {
+          setState(() => _listening = false);
+        }
+      },
     );
   }
 
@@ -270,13 +335,22 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       final file = res?.files.single;
       if (file == null) return;
       await ref.read(chatControllerProvider.notifier).sendAttachment(file);
+      final warn =
+          ref.read(chatControllerProvider.notifier).attachmentWarning;
+      if (warn != null) _snack(warn);
     } catch (e) {
       _snack('${l.errorGeneric} ($e)');
     }
   }
 
   void _send(String text) {
-    if (text.trim().isEmpty) return;
+    final hasAttachments = ref
+        .read(chatControllerProvider)
+        .value
+        ?.pendingAttachments
+        .isNotEmpty ??
+        false;
+    if (text.trim().isEmpty && !hasAttachments) return;
     _controller.clear();
     ref.read(chatControllerProvider.notifier).send(text);
   }
@@ -518,6 +592,95 @@ class _MessageActions extends StatelessWidget {
         if (onRegenerate != null)
           PopupMenuItem(value: 'regen', child: Text(l.msgRegenerate)),
       ],
+    );
+  }
+}
+
+/// Upgrade 2: pending attachment চিপ — ছবি হলে থাম্বনেইল, PDF হলে আইকন।
+class _AttachmentChips extends ConsumerWidget {
+  const _AttachmentChips({required this.chat});
+
+  final ChatState chat;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return SizedBox(
+      height: 56,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+        children: [
+          for (final a in chat.pendingAttachments)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Stack(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: AppColors.darkSurfaceHigh,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      children: [
+                        if (a.kind == 'image' && a.path != null)
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(6),
+                            child: Image.file(
+                              File(a.path!),
+                              width: 40,
+                              height: 40,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => const SizedBox(
+                                width: 40,
+                                height: 40,
+                                child: Icon(Icons.broken_image_outlined),
+                              ),
+                            ),
+                          )
+                        else
+                          const Padding(
+                            padding: EdgeInsets.all(8),
+                            child: Icon(Icons.picture_as_pdf_outlined,
+                                color: AppColors.accentPurple),
+                          ),
+                        const SizedBox(width: 6),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 90),
+                          child: Text(
+                            a.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.labelSmall,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                      ],
+                    ),
+                  ),
+                  Positioned(
+                    top: -2,
+                    right: -2,
+                    child: GestureDetector(
+                      onTap: () => ref
+                          .read(chatControllerProvider.notifier)
+                          .clearAttachments(),
+                      child: Container(
+                        decoration: const BoxDecoration(
+                          color: AppColors.danger,
+                          shape: BoxShape.circle,
+                        ),
+                        padding: const EdgeInsets.all(2),
+                        child: const Icon(Icons.close,
+                            size: 12, color: Colors.white),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

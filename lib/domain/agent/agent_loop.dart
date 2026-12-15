@@ -99,11 +99,12 @@ class AgentLoop {
     required List<LlmMessage> history,
     required String userMessage,
     LlmOptions options = const LlmOptions(),
+    List<LlmImage> images = const [],
   }) async* {
     final messages = <LlmMessage>[
       LlmMessage(role: 'system', content: systemPrompt),
       ...history,
-      LlmMessage(role: 'user', content: userMessage),
+      LlmMessage(role: 'user', content: userMessage, images: images),
     ];
 
     final plan = <PlanItem>[];

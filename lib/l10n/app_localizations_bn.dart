@@ -279,5 +279,11 @@ class AppLocalizationsBn extends AppLocalizations {
   String get commonSave => 'সেভ';
 
   @override
+  String get voiceNotAvailable => 'এই ডিভাইসে ভয়েস ইনপুট চলছে না।';
+
+  @override
+  String get pdfExtractFailed => 'PDF পড়া গেল না।';
+
+  @override
   String get errorGeneric => 'কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।';
 }

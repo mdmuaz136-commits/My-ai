@@ -34,6 +34,7 @@ class ModelInfo {
     this.supportsTools = true,
     this.priceInPer1M,
     this.priceOutPer1M,
+    this.supportsVision,
   });
 
   final String modelId;
@@ -41,6 +42,21 @@ class ModelInfo {
   final bool supportsTools;
   final double? priceInPer1M;
   final double? priceOutPer1M;
+
+  /// Upgrade 2: মডেল ছবি বোঝে কি না — provider মেটাডেটা না দিলে
+  /// [modelSupportsVision] heuristic ব্যবহার হয়।
+  final bool? supportsVision;
+}
+
+/// পরিচিত vision-capable মডেল নামের heuristic (provider API সাধারণত
+/// vision ক্ষমতা জানায় না — তাই সৎ অনুমান; ভুল হলেও ক্ষতি নেই, শুধু
+/// ছবি পাঠানোর সময় সতর্কবার্তা দেখায়)।
+bool modelSupportsVision(String modelId) {
+  final id = modelId.toLowerCase();
+  return RegExp(
+          r'vision|gpt-4o|gpt-4\.1|gpt-4-turbo|o3|o4|gemini|claude|llava|'
+          r'multimodal|-vl|pixtral|qwen.*vl|molmo|phi-3.*vision')
+      .hasMatch(id);
 }
 
 /// প্রোভাইডার ও কী-এর ম্যানেজার (সংক্ষিপ্ত M2 বাস্তবায়ন)।
