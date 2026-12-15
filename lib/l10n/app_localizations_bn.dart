@@ -183,5 +183,34 @@ class AppLocalizationsBn extends AppLocalizations {
   String get tasksEmpty => 'এখনো কোনো শিডিউল টাস্ক নেই।';
 
   @override
+  String get tasksNewTitle => 'নতুন শিডিউল টাস্ক';
+
+  @override
+  String get tasksTitleField => 'শিরোনাম';
+
+  @override
+  String get tasksPromptField => 'প্রম্পট (এজেন্ট কী করবে)';
+
+  @override
+  String get tasksPromptHint =>
+      'যেমন: আমার ইনবক্স দেখে নতুন জিনিসের সারসংক্ষেপ দাও';
+
+  @override
+  String get tasksSave => 'টাস্ক সেভ করো';
+
+  @override
+  String get tasksToggle => 'চালু / বন্ধ';
+
+  @override
+  String get tasksRunNow => 'পরের চেকে চালাও';
+
+  @override
+  String get tasksRunHint =>
+      'টাস্ক কুয়িউ হয়েছে — পরের ব্যাকগ্রাউন্ড চেকে চলবে।';
+
+  @override
+  String get tasksDelete => 'মুছে ফেলো';
+
+  @override
   String get errorGeneric => 'কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।';
 }

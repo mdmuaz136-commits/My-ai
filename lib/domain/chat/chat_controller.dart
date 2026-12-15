@@ -20,6 +20,8 @@ import '../tools/memory_tools.dart';
 import '../tools/phone_tools.dart';
 import '../tools/github_tool.dart';
 import '../tools/shell_tools.dart';
+import '../tools/schedule_tools.dart';
+import '../scheduler/scheduler.dart';
 
 /// চ্যাটে দেখানো এক মেসেজ (বাবল-ছাড়া)।
 class ChatMessageView {
@@ -323,7 +325,8 @@ class ChatController extends AsyncNotifier<ChatState> {
       ..register(GithubTool(patProvider: _githubPat))
       ..register(MemoryReadTool(MemoryManager()))
       ..register(MemoryWriteTool(MemoryManager()))
-      ..register(SkillLoadTool(SkillLoader()));
+      ..register(SkillLoadTool(SkillLoader()))
+      ..register(ScheduleTaskTool(Scheduler(ref.read(appDatabaseProvider))));
     registerFileTools(registry);
     registerPhoneTools(registry);
     return registry;

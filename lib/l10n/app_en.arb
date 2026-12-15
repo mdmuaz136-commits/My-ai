@@ -61,5 +61,15 @@
   "libraryMemory": "Memory",
   "libraryMcp": "MCP servers",
   "tasksEmpty": "No scheduled tasks yet.",
+  "tasksEmpty": "No scheduled tasks yet.",
+  "tasksNewTitle": "New scheduled task",
+  "tasksTitleField": "Title",
+  "tasksPromptField": "Prompt (what the agent will do)",
+  "tasksPromptHint": "e.g. Check my inbox and summarise new items",
+  "tasksSave": "Save task",
+  "tasksToggle": "Enable / disable",
+  "tasksRunNow": "Run at next check",
+  "tasksRunHint": "Task queued — it will run at the next background check.",
+  "tasksDelete": "Delete",
   "errorGeneric": "Something went wrong. Please try again."
 }

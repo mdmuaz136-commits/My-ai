@@ -29,6 +29,10 @@ dependencies:
   # Networking (used from M2 for provider streaming)
   dio: ^5.7.0
 
+  # M8: scheduled/background task runs + local notifications
+  workmanager: ^0.5.2
+  flutter_local_notifications: ^17.2.3
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

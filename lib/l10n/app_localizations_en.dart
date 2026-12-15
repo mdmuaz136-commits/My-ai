@@ -185,5 +185,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tasksEmpty => 'No scheduled tasks yet.';
 
   @override
+  String get tasksNewTitle => 'New scheduled task';
+
+  @override
+  String get tasksTitleField => 'Title';
+
+  @override
+  String get tasksPromptField => 'Prompt (what the agent will do)';
+
+  @override
+  String get tasksPromptHint => 'e.g. Check my inbox and summarise new items';
+
+  @override
+  String get tasksSave => 'Save task';
+
+  @override
+  String get tasksToggle => 'Enable / disable';
+
+  @override
+  String get tasksRunNow => 'Run at next check';
+
+  @override
+  String get tasksRunHint =>
+      'Task queued — it will run at the next background check.';
+
+  @override
+  String get tasksDelete => 'Delete';
+
+  @override
   String get errorGeneric => 'Something went wrong. Please try again.';
 }

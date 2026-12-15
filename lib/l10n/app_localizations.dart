@@ -431,6 +431,60 @@ abstract class AppLocalizations {
   /// **'No scheduled tasks yet.'**
   String get tasksEmpty;
 
+  /// No description provided for @tasksNewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New scheduled task'**
+  String get tasksNewTitle;
+
+  /// No description provided for @tasksTitleField.
+  ///
+  /// In en, this message translates to:
+  /// **'Title'**
+  String get tasksTitleField;
+
+  /// No description provided for @tasksPromptField.
+  ///
+  /// In en, this message translates to:
+  /// **'Prompt (what the agent will do)'**
+  String get tasksPromptField;
+
+  /// No description provided for @tasksPromptHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Check my inbox and summarise new items'**
+  String get tasksPromptHint;
+
+  /// No description provided for @tasksSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save task'**
+  String get tasksSave;
+
+  /// No description provided for @tasksToggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable / disable'**
+  String get tasksToggle;
+
+  /// No description provided for @tasksRunNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Run at next check'**
+  String get tasksRunNow;
+
+  /// No description provided for @tasksRunHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Task queued — it will run at the next background check.'**
+  String get tasksRunHint;
+
+  /// No description provided for @tasksDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get tasksDelete;
+
   /// No description provided for @errorGeneric.
   ///
   /// In en, this message translates to:

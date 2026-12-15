@@ -61,5 +61,15 @@
   "libraryMemory": "মেমরি",
   "libraryMcp": "MCP সার্ভার",
   "tasksEmpty": "এখনো কোনো শিডিউল টাস্ক নেই।",
+  "tasksEmpty": "এখনো কোনো শিডিউল টাস্ক নেই।",
+  "tasksNewTitle": "নতুন শিডিউল টাস্ক",
+  "tasksTitleField": "শিরোনাম",
+  "tasksPromptField": "প্রম্পট (এজেন্ট কী করবে)",
+  "tasksPromptHint": "যেমন: আমার ইনবক্স দেখে নতুন জিনিসের সারসংক্ষেপ দাও",
+  "tasksSave": "টাস্ক সেভ করো",
+  "tasksToggle": "চালু / বন্ধ",
+  "tasksRunNow": "পরের চেকে চালাও",
+  "tasksRunHint": "টাস্ক কুয়িউ হয়েছে — পরের ব্যাকগ্রাউন্ড চেকে চলবে।",
+  "tasksDelete": "মুছে ফেলো",
   "errorGeneric": "কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।"
 }
