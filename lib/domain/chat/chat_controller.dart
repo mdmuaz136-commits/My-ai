@@ -14,7 +14,6 @@ import '../tools/web_tools.dart';
 import '../agent/agent_loop.dart';
 import '../agent/permission_gate.dart';
 import '../agent/prompt_assembler.dart';
-import '../projects/project_repository.dart';
 import '../tools/github_tool.dart';
 import '../tools/shell_tools.dart';
 
