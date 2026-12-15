@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0+3 — Claude UI, 2-Field Providers, Anthropic Support
+
+### Added
+- Anthropic native adapter (`anthropic_client.dart`): `x-api-key` + `anthropic-version` headers, SSE streaming, tool_use/tool_result blocks, base64 image blocks, system prompt as top-level field
+- Auto-detect API format from Base URL: `generativelanguage.googleapis.com` → Gemini, `api.anthropic.com` → Anthropic, everything else → OpenAI-compatible
+- Ultra-simple 2-field "Add Provider" dialog: quick-pick chips (Gemini, Claude/Anthropic, Mistral, DeepSeek, OpenRouter, Groq, Custom), only Base URL + API key visible; display name derived from domain, default model auto-fetched from `/models`, overrides collapsed under "Advanced (optional)"
+- Claude Android-style UI: warm Light (Claude Day `#FAF9F5`) & Dark (Claude Night `#191918`) themes, one-tap theme toggle in the left drawer, minimal top bar with `Model • Autonomy ▾` pill and New Chat button
+- Bottom icon-only workspace strip (Chat, Files, Library) — Terminal removed from the main UI; manual Terminal access moved to Left Drawer and Settings → Advanced while the proot sandbox still runs silently for agent tools and skill scripts
+- Wide floating pill input bar (radius 28) — model chip moved to the top bar so the text field is never squeezed; `+` attach, mic, and circular Send/Stop
+- Airy empty chat screen: emblem + serif greeting ("What should we hunt?" / "কী নিয়ে কাজ করবো?") + single status pill
+- Strict automatic versioning: APK named `Seek-Hunter-vX.Y.Z.apk`, GitHub Release auto-created/updated with the APK on every push to `main` or `v*` tag
+
 ## 0.1.0+1 — M1 Foundation
 
 ### Added

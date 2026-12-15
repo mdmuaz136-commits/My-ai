@@ -216,7 +216,17 @@ class ChatController extends AsyncNotifier<ChatState> {
       AutonomyMode.smart => AutonomyMode.fullAuto,
       AutonomyMode.fullAuto => AutonomyMode.askEverything,
     };
-    state = AsyncData(_current().copyWith(autonomy: next));
+    setAutonomy(next);
+  }
+
+  /// সরাসরি নির্দিষ্ট autonomy মোড নির্বাচন (মডেল/মোড পিল থেকে)।
+  void setAutonomy(AutonomyMode mode) {
+    state = AsyncData(_current().copyWith(autonomy: mode));
+  }
+
+  /// ড্রয়ার/টপ বারের + বোতাম: নতুন ফাঁকা চ্যাট।
+  void startNewChat() {
+    state = AsyncData(const ChatState());
   }
 
   /// Permission sheet-এর উত্তর।

@@ -7,6 +7,7 @@ import '../../../core/settings/settings_controller.dart';
 import '../../../data/db/database.dart';
 import '../../../data/secure/secure_storage.dart';
 import '../providers/providers_screen.dart';
+import '../terminal/terminal_screen.dart';
 import '../../widgets/seek_hunter_logo.dart';
 
 /// সেটিংস: মূল অপশন এক স্ক্রিনে, বিরলগুলো "Advanced"-এ (কোলাপ্সড)।
@@ -75,6 +76,16 @@ class SettingsScreen extends ConsumerWidget {
                   title: Text(l.navLibrary),
                   subtitle: Text(l.comingSoon(6)),
                   onTap: () {},
+                ),
+                ListTile(
+                  title: const Text('Terminal'),
+                  subtitle: const Text(
+                      'Manual access to the built-in proot Linux sandbox'),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                        builder: (_) => const TerminalScreen()),
+                  ),
                 ),
                 ListTile(
                   title: Text('SOUL / system prompt'),

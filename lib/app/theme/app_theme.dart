@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
 
-/// অ্যাপের ডার্ক ও লাইট থিম।
-/// শেপ: মাঝারি গোল কোণা (12–16px), ফন্ট: Noto Sans Bengali (বাংলা+ইংরেজি)।
+/// অ্যাপের ডার্ক ও লাইট থিম — Claude Android স্টাইল: উষ্ণ, পরিষ্কার, airy।
+/// শেপ: বেশি গোল কোণা (পিল/কার্ড), ফন্ট: Noto Sans Bengali (বাংলা+ইংরেজি)।
 class AppTheme {
   AppTheme._();
 
@@ -14,6 +14,7 @@ class AppTheme {
         background: AppColors.darkBackground,
         surface: AppColors.darkSurface,
         surfaceHigh: AppColors.darkSurfaceHigh,
+        border: AppColors.darkBorder,
         onBackground: AppColors.textPrimaryDark,
         onSurfaceVariant: AppColors.textSecondaryDark,
       );
@@ -22,7 +23,8 @@ class AppTheme {
         brightness: Brightness.light,
         background: AppColors.lightBackground,
         surface: AppColors.lightSurface,
-        surfaceHigh: AppColors.lightSurface,
+        surfaceHigh: AppColors.lightSurfaceHigh,
+        border: AppColors.lightBorder,
         onBackground: AppColors.textPrimaryLight,
         onSurfaceVariant: AppColors.textSecondaryLight,
       );
@@ -32,14 +34,17 @@ class AppTheme {
     required Color background,
     required Color surface,
     required Color surfaceHigh,
+    required Color border,
     required Color onBackground,
     required Color onSurfaceVariant,
   }) {
     final colorScheme = ColorScheme.fromSeed(
-      seedColor: AppColors.accentBlue,
+      seedColor: AppColors.claudeTerracotta,
       brightness: brightness,
       background: background,
       surface: surface,
+      primary: AppColors.claudeTerracotta,
+      secondary: AppColors.claudeIndigo,
     );
 
     return ThemeData(
@@ -62,23 +67,39 @@ class AppTheme {
         ),
         iconTheme: IconThemeData(color: onBackground),
       ),
+      cardTheme: CardThemeData(
+        color: surface,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: border),
+        ),
+      ),
       dividerTheme: DividerThemeData(
-        color: onSurfaceVariant.withValues(alpha: 0.15),
+        color: border,
         thickness: 1,
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: surfaceHigh,
+        fillColor: surface,
         hintStyle: TextStyle(color: onSurfaceVariant),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide.none,
+          borderSide: BorderSide(color: border),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: border),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: AppColors.claudeTerracotta),
         ),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: AppColors.accentBlue,
+          backgroundColor: AppColors.claudeTerracotta,
           foregroundColor: Colors.white,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
@@ -89,7 +110,7 @@ class AppTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: onBackground,
-          side: BorderSide(color: onSurfaceVariant.withValues(alpha: 0.3)),
+          side: BorderSide(color: border),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
@@ -100,13 +121,13 @@ class AppTheme {
         backgroundColor: surfaceHigh,
         labelStyle: TextStyle(color: onBackground, fontSize: 13),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: onSurfaceVariant.withValues(alpha: 0.2)),
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: border),
         ),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       ),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: surfaceHigh,
+        backgroundColor: surface,
         contentTextStyle: TextStyle(fontFamily: fontFamily, color: onBackground),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(

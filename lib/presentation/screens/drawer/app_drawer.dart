@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../app/theme/app_colors.dart';
+import '../../../core/settings/settings_controller.dart';
+import '../../../domain/chat/chat_controller.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../data/db/database.dart';
 import '../library/library_screen.dart';
 import '../settings/settings_screen.dart';
 import '../tasks/tasks_screen.dart';
+import '../terminal/terminal_screen.dart';
 
-/// বাম স্লাইড ড্রয়ার: নতুন চ্যাট, হিস্টোরি, টাস্ক, লাইব্রেরি, সেটিংস।
+/// বাম স্লাইড ড্রয়ার: নতুন চ্যাট, হিস্টোরি, টাস্ক, লাইব্রেরি,
+/// Light/Dark থিম টগল, Terminal (advanced) ও সেটিংস।
 class AppDrawer extends ConsumerWidget {
   const AppDrawer({super.key});
 
@@ -16,9 +19,12 @@ class AppDrawer extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context)!;
     final db = ref.watch(appDatabaseProvider);
+    final cs = Theme.of(context).colorScheme;
+    final settings = ref.watch(settingsControllerProvider).value;
+    final isDark = (settings?.theme ?? 'dark') != 'light';
 
     return Drawer(
-      backgroundColor: AppColors.darkSurface,
+      backgroundColor: cs.surface,
       child: SafeArea(
         child: ListView(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
@@ -29,16 +35,16 @@ class AppDrawer extends ConsumerWidget {
                 'Seek Hunter',
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.w700,
-                      color: AppColors.accentBlue,
+                      color: cs.primary,
                     ),
               ),
             ),
-            const Divider(),
+            Divider(color: cs.outlineVariant),
             ListTile(
-              leading: const Icon(Icons.add, color: AppColors.accentBlue),
+              leading: Icon(Icons.add, color: cs.primary),
               title: Text(l.navNewChat),
               onTap: () {
-                // M2-তে এখানে নতুন চ্যাট তৈরি হবে (provider সেট হওয়ার পর)।
+                ref.read(chatControllerProvider.notifier).startNewChat();
                 Navigator.pop(context);
               },
             ),
@@ -58,6 +64,34 @@ class AppDrawer extends ConsumerWidget {
                 Navigator.pushNamed(context, LibraryScreen.routeName);
               },
             ),
+            // Light/Dark — এক ট্যাপে উল্টে যায়।
+            ListTile(
+              leading: Icon(isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
+              title: Text(isDark ? l.themeLight : l.themeDark),
+              subtitle: Text(isDark ? l.themeDark : l.themeLight),
+              trailing: Switch(
+                value: isDark,
+                onChanged: (_) => ref
+                    .read(settingsControllerProvider.notifier)
+                    .setTheme(isDark ? 'light' : 'dark'),
+              ),
+              onTap: () => ref
+                  .read(settingsControllerProvider.notifier)
+                  .setTheme(isDark ? 'light' : 'dark'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.terminal_outlined),
+              title: const Text('Terminal'),
+              subtitle: const Text('Advanced — built-in proot sandbox'),
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                      builder: (_) => const TerminalScreen()),
+                );
+              },
+            ),
             ListTile(
               leading: const Icon(Icons.settings_outlined),
               title: Text(l.navSettings),
@@ -66,17 +100,16 @@ class AppDrawer extends ConsumerWidget {
                 Navigator.pushNamed(context, SettingsScreen.routeName);
               },
             ),
-            const Divider(),
+            Divider(color: cs.outlineVariant),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
               child: Text(
                 l.navHistory,
                 style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: AppColors.textSecondaryDark,
+                      color: cs.onSurfaceVariant,
                     ),
               ),
             ),
-            // চ্যাট হিস্টোরি (M2-তে চ্যাট খোলা কাজ করবে; এখন তালিকা দেখা যায়)।
             StreamBuilder<List<Chat>>(
               stream: db.watchRecentChats(),
               builder: (context, snapshot) {
@@ -87,7 +120,7 @@ class AppDrawer extends ConsumerWidget {
                     child: Text(
                       l.historyEmpty,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: AppColors.textSecondaryDark,
+                            color: cs.onSurfaceVariant,
                           ),
                     ),
                   );
@@ -105,7 +138,11 @@ class AppDrawer extends ConsumerWidget {
                           overflow: TextOverflow.ellipsis,
                         ),
                         onTap: () {
-                          // M2: এই চ্যাট খুলবে।
+                          // চ্যাট খোলা — নির্বাচিত চ্যাট লোড।
+                          ref
+                              .read(chatControllerProvider.notifier)
+                              .openChat(chat.id);
+                          Navigator.pop(context);
                         },
                       ),
                   ],

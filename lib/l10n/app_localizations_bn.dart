@@ -63,7 +63,7 @@ class AppLocalizationsBn extends AppLocalizations {
   String get suggestion4 => 'ফোনের একটা কাজ অটোমেট করো';
 
   @override
-  String get inputHint => 'Seek Hunter-কে লিখুন…';
+  String get inputHint => 'Seek Hunter-কে জিজ্ঞাসা করুন…';
 
   @override
   String comingSoon(int milestone) {
@@ -297,4 +297,7 @@ class AppLocalizationsBn extends AppLocalizations {
 
   @override
   String get onDeviceActive => 'চালু';
+
+  @override
+  String get chatGreeting => 'কী নিয়ে কাজ করবো?';
 }

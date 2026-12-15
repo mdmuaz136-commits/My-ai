@@ -2,11 +2,13 @@ import 'package:dio/dio.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/constants.dart';
 import '../../core/logger.dart';
 import '../../data/db/database.dart';
 import '../../data/secure/secure_storage.dart';
 import '../../domain/models/models.dart';
 import '../../domain/providers/llm_client.dart';
+import 'anthropic_client.dart';
 import 'gemini_client.dart';
 import 'openai_compat_client.dart';
 
@@ -57,6 +59,46 @@ bool modelSupportsVision(String modelId) {
           r'vision|gpt-4o|gpt-4\.1|gpt-4-turbo|o3|o4|gemini|claude|llava|'
           r'multimodal|-vl|pixtral|qwen.*vl|molmo|phi-3.*vision')
       .hasMatch(id);
+}
+
+/// UI সরলীকরণ: URL দেখে API format স্বয়ংক্রিয়ভাবে বের করা।
+/// শুধু Gemini-র নিজস্ব এন্ডপয়েন্ট আলাদা; বাকি সব OpenAI-compatible।
+String detectApiFormat(String baseUrl) {
+  final u = baseUrl.toLowerCase();
+  if (u.contains('generativelanguage.googleapis.com')) return 'gemini';
+  if (u.contains('api.anthropic.com')) return 'anthropic';
+  return 'openai';
+}
+
+/// UI সরলীকরণ: URL ডোমেইন থেকে পরিষ্কার Display Name বের করা।
+String deriveProviderName(String baseUrl) {
+  final known = <String, String>{
+    'generativelanguage.googleapis.com': 'Gemini',
+    'api.mistral.ai': 'Mistral',
+    'mistral.ai': 'Mistral',
+    'api.deepseek.com': 'DeepSeek',
+    'deepseek.com': 'DeepSeek',
+    'openrouter.ai': 'OpenRouter',
+    'api.groq.com': 'Groq',
+    'groq.com': 'Groq',
+    'api.openai.com': 'OpenAI',
+    'openai.com': 'OpenAI',
+    'api.anthropic.com': 'Anthropic',
+    'api.together.xyz': 'Together',
+    'api.fireworks.ai': 'Fireworks',
+    'api.moonshot.cn': 'Moonshot',
+    'api.x.ai': 'xAI',
+    'api.cohere.com': 'Cohere',
+  };
+  final host = Uri.tryParse(baseUrl)?.host ??
+      baseUrl.replaceFirst(RegExp(r'^https?://'), '').split('/').first;
+  for (final e in known.entries) {
+    if (host.endsWith(e.key)) return e.value;
+  }
+  final cleaned =
+      host.replaceFirst(RegExp(r'^(api|v1)\.'), '').split('.').first.trim();
+  if (cleaned.isEmpty) return 'Custom';
+  return cleaned[0].toUpperCase() + cleaned.substring(1);
 }
 
 /// প্রোভাইডার ও কী-এর ম্যানেজার (সংক্ষিপ্ত M2 বাস্তবায়ন)।
@@ -147,6 +189,24 @@ class ProviderRepository {
     }
   }
 
+  /// UI সরলীকরণ: /models এন্ডপয়েন্ট থেকে মডেল তালিকা এনে প্রথম valid
+  /// chat মডেল (tool-capable অগ্রাধিকার) global default হিসেবে সেভ করা।
+  /// সফল হলে নির্বাচিত model id, ব্যর্থ হলে null (সংযোগ টেস্টে সৎভাবে জানানো হয়)।
+  Future<String?> autoSelectDefaultModel(
+      ProviderConfig row, String apiKey) async {
+    try {
+      final models = await fetchModels(row, apiKey);
+      if (models.isEmpty) return null;
+      final withTools = models.where((m) => m.supportsTools).toList();
+      final pick = withTools.isNotEmpty ? withTools.first : models.first;
+      await _db.setSetting(AppConstants.settingDefaultModel, pick.modelId);
+      return pick.modelId;
+    } catch (e) {
+      AppLog.e('auto-model', e);
+      return null;
+    }
+  }
+
   /// ছোট একটা কল দিয়ে সংযোগ পরীক্ষা — সফল হলে null, ব্যর্থ হলে ত্রুটি-বার্তা।
   Future<String?> testConnection(
       ProviderConfig row, String apiKey, String modelId) async {
@@ -182,6 +242,9 @@ class ProviderRepository {
     switch (apiFormat) {
       case 'gemini':
         return GeminiClient(
+            baseUrl: baseUrl, apiKey: apiKey, modelId: modelId);
+      case 'anthropic':
+        return AnthropicClient(
             baseUrl: baseUrl, apiKey: apiKey, modelId: modelId);
       default:
         return OpenAiCompatClient(

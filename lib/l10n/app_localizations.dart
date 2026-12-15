@@ -206,7 +206,7 @@ abstract class AppLocalizations {
   /// No description provided for @inputHint.
   ///
   /// In en, this message translates to:
-  /// **'Message Seek Hunter…'**
+  /// **'Ask Seek Hunter…'**
   String get inputHint;
 
   /// No description provided for @comingSoon.
@@ -640,6 +640,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Active'**
   String get onDeviceActive;
+
+  /// No description provided for @chatGreeting.
+  ///
+  /// In en, this message translates to:
+  /// **'What should we hunt?'**
+  String get chatGreeting;
 }
 
 class _AppLocalizationsDelegate

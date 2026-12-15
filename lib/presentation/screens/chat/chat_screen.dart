@@ -9,10 +9,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../domain/agent/agent_loop.dart' show ApprovalRequest;
+import '../../../domain/agent/permission_gate.dart' show AutonomyMode;
 import '../../../domain/chat/chat_controller.dart';
-import '../../../domain/models/models.dart';
 import '../../../domain/skills/skill_loader.dart';
-import '../../../data/providers/provider_repository.dart';
 
 /// আসল চ্যাট স্ক্রিন: বাবল-ছাড়া স্ট্রিমিং, প্ল্যান কার্ড, টুল চিপ,
 /// পারমিশন বটম শিট, স্টপ বাটন, মডেল পিকার।
@@ -120,7 +119,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: AppColors.darkSurfaceHigh,
+                    color: Theme.of(context).colorScheme.surfaceContainerHigh,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
@@ -171,12 +170,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 
   Widget _buildEmpty(BuildContext context, AppLocalizations l) {
-    final suggestions = [
-      l.suggestion1,
-      l.suggestion2,
-      l.suggestion3,
-      l.suggestion4,
-    ];
+    final chat = ref.watch(chatControllerProvider).value ?? const ChatState();
+    final cs = Theme.of(context).colorScheme;
+    final autonomyLabel = switch (chat.autonomy) {
+      AutonomyMode.askEverything => l.autonomyAskEverything,
+      AutonomyMode.smart => l.autonomySmart,
+      AutonomyMode.fullAuto => l.autonomyFullAuto,
+    };
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
@@ -188,37 +188,44 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               height: 64,
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                  colors: [AppColors.accentBlue, AppColors.accentPurple],
+                  colors: [AppColors.claudeTerracotta, AppColors.claudeIndigo],
                 ),
                 borderRadius: BorderRadius.circular(18),
               ),
-              child: const Icon(Icons.travel_explore, size: 32),
+              child: const Icon(Icons.travel_explore, size: 32, color: Colors.white),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 20),
             Text(
-              l.chatEmptyGreeting,
-              style: Theme.of(context)
-                  .textTheme
-                  .headlineSmall
-                  ?.copyWith(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              l.chatEmptySubtitle,
+              l.chatGreeting,
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: AppColors.textSecondaryDark,
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w500,
+                    fontFamily: 'serif',
+                    height: 1.3,
                   ),
             ),
-            const SizedBox(height: 24),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              alignment: WrapAlignment.center,
-              children: [
-                for (final s in suggestions)
-                  ActionChip(label: Text(s), onPressed: () => _send(s)),
-              ],
+            const SizedBox(height: 16),
+            // একটাই পিল: সক্রিয় মডেল + মোড (কোনো জটিল প্রম্পট বোতাম নেই)।
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: cs.surface,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: cs.outlineVariant),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.bolt, size: 14, color: cs.primary),
+                  const SizedBox(width: 6),
+                  Text(
+                    '${chat.modelRef?.modelId ?? 'model'} • $autonomyLabel',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: cs.onSurfaceVariant,
+                        ),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -251,6 +258,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   Widget _buildInputBar(BuildContext context, AppLocalizations l, ChatState chat) {
     final busy = chat.busy;
+    final cs = Theme.of(context).colorScheme;
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
@@ -264,45 +272,69 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               query: _controller.text,
               onSelect: _applySlash,
             ),
-            Row(
-              children: [
-            IconButton(
-              tooltip: l.attachTooltip,
-              onPressed: busy ? null : _pickAttachment,
-              icon: const Icon(Icons.add_circle_outline),
-            ),
-            Expanded(
-              child: TextField(
-                controller: _controller,
-                enabled: !busy,
-                minLines: 1,
-                maxLines: 5,
-                onSubmitted: busy ? null : _send,
-                decoration: InputDecoration(hintText: l.inputHint),
-              ),
-            ),
-            IconButton(
-              tooltip: l.voiceTooltip,
-              onPressed: busy ? null : _toggleVoice,
-              icon: _listening
-                  ? const Icon(Icons.mic, color: AppColors.danger)
-                  : const Icon(Icons.mic_none_outlined),
-            ),
-            const _ModelPickerChip(),
-            const SizedBox(width: 4),
-            busy
-                ? IconButton.filled(
-                    tooltip: 'Stop',
-                    onPressed: () =>
-                        ref.read(chatControllerProvider.notifier).stop(),
-                    icon: const Icon(Icons.stop, color: AppColors.danger),
-                  )
-                : IconButton.filled(
-                    tooltip: l.sendTooltip,
-                    onPressed: () => _send(_controller.text),
-                    icon: const Icon(Icons.send_outlined, size: 20),
+            // Claude-স্টাইল চওড়া ফ্লোটিং পিল — মডেল চিপ টপ বারে উঠে গেছে,
+            // তাই টেক্সট ফিল্ড সবসময় পুরো প্রস্থ পায় (3 লাইনে চাপা পড়ে না)।
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              decoration: BoxDecoration(
+                color: cs.surface,
+                borderRadius: BorderRadius.circular(28),
+                border: Border.all(color: cs.outlineVariant),
+                boxShadow: [
+                  BoxShadow(
+                    color: cs.shadow.withValues(alpha: 0.08),
+                    blurRadius: 12,
+                    offset: const Offset(0, 2),
                   ),
-              ],
+                ],
+              ),
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: l.attachTooltip,
+                    onPressed: busy ? null : _pickAttachment,
+                    icon: const Icon(Icons.add_circle_outline),
+                  ),
+                  Expanded(
+                    child: TextField(
+                      controller: _controller,
+                      enabled: !busy,
+                      minLines: 1,
+                      maxLines: 5,
+                      onSubmitted: busy ? null : _send,
+                      decoration: InputDecoration(
+                        hintText: l.inputHint,
+                        filled: false,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        contentPadding:
+                            const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: l.voiceTooltip,
+                    onPressed: busy ? null : _toggleVoice,
+                    icon: _listening
+                        ? const Icon(Icons.mic, color: AppColors.danger)
+                        : const Icon(Icons.mic_none_outlined),
+                  ),
+                  busy
+                      ? IconButton.filled(
+                          tooltip: 'Stop',
+                          onPressed: () =>
+                              ref.read(chatControllerProvider.notifier).stop(),
+                          icon: const Icon(Icons.stop, color: AppColors.danger),
+                        )
+                      : IconButton.filled(
+                          tooltip: l.sendTooltip,
+                          onPressed: () => _send(_controller.text),
+                          icon: const Icon(Icons.arrow_upward, size: 20),
+                        ),
+                  const SizedBox(width: 4),
+                ],
+              ),
             ),
           ],
         ),
@@ -539,62 +571,6 @@ class _MessageBlock extends StatelessWidget {
 }
 
 /// মডেল পিকার চিপ।
-class _ModelPickerChip extends ConsumerStatefulWidget {
-  const _ModelPickerChip();
-
-  @override
-  ConsumerState<_ModelPickerChip> createState() => _ModelPickerChipState();
-}
-
-class _ModelPickerChipState extends ConsumerState<_ModelPickerChip> {
-  @override
-  Widget build(BuildContext context) {
-    final chat = ref.watch(chatControllerProvider).value ?? const ChatState();
-    final label = chat.modelRef?.modelId ?? 'model';
-    return ActionChip(
-      label: Text(label, overflow: TextOverflow.ellipsis),
-      onPressed: _pickModel,
-    );
-  }
-
-  Future<void> _pickModel() async {
-    final providers = await ref.read(providerListProvider.future);
-    if (!mounted) return;
-    await showModalBottomSheet<void>(
-      context: context,
-      builder: (context) => SafeArea(
-        child: ListView(
-          children: [
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text('Pick a model',
-                  style: TextStyle(fontWeight: FontWeight.w700)),
-            ),
-            if (providers.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(16),
-                child: Text(
-                    'No providers yet. Add one from Settings → AI providers.'),
-              ),
-            for (final p in providers)
-              ListTile(
-                leading: const Icon(Icons.cloud_outlined),
-                title: Text(p.name),
-                subtitle: const Text('default model'),
-                onTap: () {
-                  ref
-                      .read(chatControllerProvider.notifier)
-                      .setModel(ModelRef(providerId: p.id, modelId: 'default'));
-                  Navigator.pop(context);
-                },
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// M3: মেসেজ অ্যাকশন — কপি, আর assistant উত্তরে regenerate।
 class _MessageActions extends StatelessWidget {
   const _MessageActions({required this.content, this.onRegenerate});
@@ -650,7 +626,7 @@ class _AttachmentChips extends ConsumerWidget {
                   Container(
                     padding: const EdgeInsets.all(4),
                     decoration: BoxDecoration(
-                      color: AppColors.darkSurfaceHigh,
+                      color: Theme.of(context).colorScheme.surfaceContainerHigh,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Row(
@@ -741,12 +717,14 @@ class _SlashSuggestions extends StatelessWidget {
           c,
     ].take(8).toList();
     if (matches.isEmpty) return const SizedBox.shrink();
+    final cs = Theme.of(context).colorScheme;
     return Container(
       margin: const EdgeInsets.only(bottom: 6),
       constraints: const BoxConstraints(maxHeight: 180),
       decoration: BoxDecoration(
-        color: AppColors.darkSurfaceHigh,
+        color: cs.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: cs.outlineVariant),
       ),
       child: ListView.builder(
         shrinkWrap: true,

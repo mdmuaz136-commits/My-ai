@@ -4,7 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../data/db/database.dart';
 import '../../../data/providers/provider_repository.dart';
 
-/// প্রোভাইডার ম্যানেজমেন্ট স্ক্রিন: যত খুশি প্রোভাইডার যোগ (কোনো সীমা নেই)।
+/// প্রোভাইডার ম্যানেজমেন্ট স্ক্রিন — একদম সহজ ২-ফিল্ড Add Provider:
+/// শুধু Base URL আর API Key; নাম/format/মডেল সব স্বয়ংক্রিয়।
 class ProvidersScreen extends ConsumerWidget {
   const ProvidersScreen({super.key});
 
@@ -44,13 +45,11 @@ class ProvidersScreen extends ConsumerWidget {
   }
 
   Future<void> _showAddDialog(BuildContext context, WidgetRef ref) async {
-    final name = TextEditingController();
-    final baseUrl = TextEditingController(text: 'https://api.mistral.ai');
+    final baseUrl = TextEditingController(text: 'https://api.mistral.ai/v1');
     final apiKey = TextEditingController();
-    final modelId = TextEditingController();
-    String format = 'openai';
+    String? selectedPreset = 'Mistral';
 
-    final saved = await showDialog<bool>(
+    await showDialog<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) => AlertDialog(
@@ -58,87 +57,199 @@ class ProvidersScreen extends ConsumerWidget {
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                TextField(
-                  controller: name,
-                  decoration: const InputDecoration(
-                      labelText: 'Display name (e.g. My Mistral)'),
-                ),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<String>(
-                  initialValue: format,
-                  decoration: const InputDecoration(labelText: 'API format'),
-                  items: const [
-                    DropdownMenuItem(
-                        value: 'openai', child: Text('OpenAI-compatible')),
-                    DropdownMenuItem(value: 'gemini', child: Text('Gemini')),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final preset in _presets.entries)
+                      ChoiceChip(
+                        label: Text(preset.key),
+                        selected: selectedPreset == preset.key,
+                        onSelected: (_) => setState(() {
+                          selectedPreset = preset.key;
+                          if (preset.value != null) {
+                            baseUrl.text = preset.value!;
+                          }
+                        }),
+                      ),
                   ],
-                  onChanged: (v) => setState(() => format = v ?? 'openai'),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 16),
                 TextField(
                   controller: baseUrl,
+                  onChanged: (_) => setState(() => selectedPreset = null),
                   decoration: const InputDecoration(
-                      labelText: 'Base URL', hintText: 'https://…'),
+                    labelText: 'Base URL',
+                    hintText: 'https://api.mistral.ai/v1',
+                  ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 12),
                 TextField(
                   controller: apiKey,
                   obscureText: true,
-                  decoration:
-                      const InputDecoration(labelText: 'API key (stored encrypted)'),
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: modelId,
                   decoration: const InputDecoration(
-                      labelText: 'Default model id (e.g. mistral-small-latest)'),
+                    labelText: 'API key (stored encrypted)',
+                  ),
                 ),
+                const SizedBox(height: 4),
+                const _AdvancedFields(),
               ],
             ),
           ),
           actions: [
             TextButton(
-              onPressed: () async {
-                final repo = ref.read(providerRepositoryProvider);
-                final id = await repo.addProvider(
-                  name: name.text.trim(),
-                  baseUrl: baseUrl.text.trim(),
-                  apiKey: apiKey.text.trim(),
-                  apiFormat: format,
-                );
-                if (!context.mounted) return;
-                Navigator.pop(context);
-                final msg = await repo.testConnection(
-                  ProviderConfig(
-                    id: id,
-                    name: name.text.trim(),
-                    baseUrl: baseUrl.text.trim(),
-                    apiFormat: format,
-                    apiKeyRef: null,
-                    enabled: true,
-                    createdAt: DateTime.now(),
-                  ),
-                  apiKey.text.trim(),
-                  modelId.text.trim(),
-                );
-                if (!context.mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                  content: Text(
-                      msg == null ? '✅ Connection OK' : '❌ Connection failed: $msg'),
-                ));
-              },
-              child: const Text('Save & test'),
-            ),
-            FilledButton(
               onPressed: () => Navigator.pop(context),
               child: const Text('Close'),
+            ),
+            FilledButton(
+              onPressed: () => _saveAndTest(context, ref, setState,
+                  baseUrl: baseUrl.text.trim(),
+                  apiKey: apiKey.text.trim(),
+                  selectedPreset: selectedPreset),
+              child: const Text('Save & test'),
             ),
           ],
         ),
       ),
     );
-    if (saved != null) ref.invalidate(providerListProvider);
     ref.invalidate(providerListProvider);
+  }
+
+  Future<void> _saveAndTest(
+    BuildContext context,
+    WidgetRef ref,
+    StateSetter setState, {
+    required String baseUrl,
+    required String apiKey,
+    String? selectedPreset,
+  }) async {
+    if (baseUrl.isEmpty || apiKey.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Base URL ও API key — দুটোই দরকার।')));
+      return;
+    }
+    final advanced = _AdvancedFields.of(context);
+    final repo = ref.read(providerRepositoryProvider);
+
+    final apiFormat =
+        (advanced?.formatOverride.isNotEmpty ?? false) && advanced!.formatOverride != 'auto'
+            ? advanced.formatOverride
+            : detectApiFormat(baseUrl);
+    final name = (advanced?.nameOverride.text.trim().isNotEmpty ?? false)
+        ? advanced!.nameOverride.text.trim()
+        : deriveProviderName(baseUrl);
+
+    try {
+      final id = await repo.addProvider(
+        name: name,
+        baseUrl: baseUrl,
+        apiKey: apiKey,
+        apiFormat: apiFormat,
+      );
+      final row = ProviderConfig(
+        id: id,
+        name: name,
+        baseUrl: baseUrl,
+        apiFormat: apiFormat,
+        apiKeyRef: null,
+        enabled: true,
+        createdAt: DateTime.now(),
+      );
+
+      var modelId = advanced?.modelOverride.text.trim() ?? '';
+      String? autoPicked;
+      if (modelId.isEmpty) {
+        autoPicked = await repo.autoSelectDefaultModel(row, apiKey);
+        modelId = autoPicked ?? 'default';
+      }
+
+      final error = await repo.testConnection(row, apiKey, modelId);
+      ref.invalidate(providerListProvider);
+      if (!context.mounted) return;
+      Navigator.pop(context);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(error == null
+            ? '✅ $name connected'
+            ' · default model: $modelId'
+            : '❌ $name — connection failed: $error'),
+      ));
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('❌ Save failed: $e')));
+    }
+  }
+
+  static const Map<String, String?> _presets = {
+    'Gemini': 'https://generativelanguage.googleapis.com/v1beta',
+    'Claude (Anthropic)': 'https://api.anthropic.com/v1',
+    'Mistral': 'https://api.mistral.ai/v1',
+    'DeepSeek': 'https://api.deepseek.com/v1',
+    'OpenRouter': 'https://openrouter.ai/api/v1',
+    'Groq': 'https://api.groq.com/openai/v1',
+    'Custom': null,
+  };
+}
+
+/// সংকুচিত Advanced (optional) অংশ — শুরুতে বন্ধ, দরকার হলে খোলা যায়।
+class _AdvancedFields extends StatefulWidget {
+  const _AdvancedFields();
+
+  static _AdvancedFieldsState? of(BuildContext context) =>
+      context.findAncestorStateOfType<_AdvancedFieldsState>();
+
+  @override
+  State<_AdvancedFields> createState() => _AdvancedFieldsState();
+}
+
+class _AdvancedFieldsState extends State<_AdvancedFields> {
+  final nameOverride = TextEditingController();
+  final modelOverride = TextEditingController();
+  String formatOverride = 'auto';
+
+  @override
+  void dispose() {
+    nameOverride.dispose();
+    modelOverride.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ExpansionTile(
+      tilePadding: EdgeInsets.zero,
+      childrenPadding: EdgeInsets.zero,
+      title: const Text('Advanced (optional)',
+          style: TextStyle(fontSize: 14)),
+      children: [
+        TextField(
+          controller: nameOverride,
+          decoration: const InputDecoration(
+              labelText: 'Display name (auto from URL if empty)'),
+        ),
+        const SizedBox(height: 8),
+        DropdownButtonFormField<String>(
+          initialValue: formatOverride,
+          decoration:
+              const InputDecoration(labelText: 'API format (auto detected)'),
+          items: const [
+            DropdownMenuItem(value: 'auto', child: Text('Auto (from URL)')),
+            DropdownMenuItem(value: 'openai', child: Text('OpenAI-compatible')),
+            DropdownMenuItem(value: 'gemini', child: Text('Gemini')),
+            DropdownMenuItem(value: 'anthropic', child: Text('Anthropic')),
+          ],
+          onChanged: (v) => setState(() => formatOverride = v ?? 'auto'),
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: modelOverride,
+          decoration: const InputDecoration(
+              labelText:
+                  'Manual model ID (auto from /models if empty)'),
+        ),
+      ],
+    );
   }
 }

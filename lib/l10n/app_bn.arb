@@ -18,7 +18,7 @@
   "suggestion2": "একটা বিষয় রিসার্চ করে সারসংক্ষেপ দাও",
   "suggestion3": "প্রজেক্টের কোড লেখো ও ঠিক করো",
   "suggestion4": "ফোনের একটা কাজ অটোমেট করো",
-  "inputHint": "Seek Hunter-কে লিখুন…",
+  "inputHint": "Seek Hunter-কে জিজ্ঞাসা করুন…",
   "comingSoon": "M{milestone}-এ আসছে",
   "@comingSoon": {
     "placeholders": {
@@ -104,5 +104,6 @@
     }
   },
   "onDeviceUnload": "RAM থেকে আনলোড",
-  "onDeviceActive": "চালু"
+  "onDeviceActive": "চালু",
+  "chatGreeting": "কী নিয়ে কাজ করবো?"
 }

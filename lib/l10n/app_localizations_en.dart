@@ -64,7 +64,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get suggestion4 => 'Automate a phone task';
 
   @override
-  String get inputHint => 'Message Seek Hunter…';
+  String get inputHint => 'Ask Seek Hunter…';
 
   @override
   String comingSoon(int milestone) {
@@ -299,4 +299,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onDeviceActive => 'Active';
+
+  @override
+  String get chatGreeting => 'What should we hunt?';
 }

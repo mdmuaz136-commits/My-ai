@@ -18,7 +18,7 @@
   "suggestion2": "Research a topic and summarize",
   "suggestion3": "Write and fix code in my project",
   "suggestion4": "Automate a phone task",
-  "inputHint": "Message Seek Hunter…",
+  "inputHint": "Ask Seek Hunter…",
   "comingSoon": "Coming in M{milestone}",
   "@comingSoon": {
     "placeholders": {
@@ -104,5 +104,6 @@
     }
   },
   "onDeviceUnload": "Unload from RAM",
-  "onDeviceActive": "Active"
+  "onDeviceActive": "Active",
+  "chatGreeting": "What should we hunt?"
 }
