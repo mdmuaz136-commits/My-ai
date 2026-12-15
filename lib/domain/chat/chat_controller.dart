@@ -17,6 +17,7 @@ import '../agent/prompt_assembler.dart';
 import '../memory/memory_manager.dart';
 import '../skills/skill_loader.dart';
 import '../tools/memory_tools.dart';
+import '../tools/phone_tools.dart';
 import '../tools/github_tool.dart';
 import '../tools/shell_tools.dart';
 
@@ -324,6 +325,7 @@ class ChatController extends AsyncNotifier<ChatState> {
       ..register(MemoryWriteTool(MemoryManager()))
       ..register(SkillLoadTool(SkillLoader()));
     registerFileTools(registry);
+    registerPhoneTools(registry);
     return registry;
   }
 

@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../data/db/database.dart';
-import '../../../data/secure/secure_storage.dart';
 import '../../../domain/mcp/mcp_client.dart';
 import '../../../domain/memory/memory_manager.dart';
 import '../../../domain/skills/skill_loader.dart';

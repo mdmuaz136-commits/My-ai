@@ -1,0 +1,75 @@
+import 'package:flutter/services.dart';
+
+import '../../core/logger.dart';
+
+/// Dart সাইডের নেটিভ ব্রিজ (MethodChannel "seek_hunter/native")।
+/// ফোনে না চললে (টেস্ট/ডেস্কটপ) সব কল MissingPluginException হিসেবে ফেল করে।
+class NativeBridge {
+  static const _channel = MethodChannel('seek_hunter/native');
+
+  Future<bool> get isAvailable async {
+    try {
+      await _channel.invokeMethod<void>('ping');
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<dynamic> _call(String method, Map<String, dynamic> args) {
+    return _channel.invokeMethod(method, args);
+  }
+
+  Future<List<dynamic>> notificationsRead() async =>
+      (await _call('notifications_read', {})) as List? ?? [];
+
+  Future<bool> notificationReply(String key, String message) async =>
+      await _call('notification_reply', {'key': key, 'message': message}) == true;
+
+  Future<bool> appOpen(String packageName) async =>
+      await _call('app_open', {'package': packageName}) == true;
+
+  Future<String> screenRead() async =>
+      (await _call('screen_read', {}))?.toString() ?? '(unavailable)';
+
+  Future<bool> screenTap(double x, double y) async =>
+      await _call('screen_tap', {'x': x, 'y': y}) == true;
+
+  Future<bool> screenSwipe(double x1, double y1, double x2, double y2) async =>
+      await _call('screen_swipe',
+          {'x1': x1, 'y1': y1, 'x2': x2, 'y2': y2}) == true;
+
+  Future<bool> screenType(String text) async =>
+      await _call('screen_type', {'text': text}) == true;
+
+  Future<bool> screenBack() async => await _call('screen_back', {}) == true;
+  Future<bool> screenHome() async => await _call('screen_home', {}) == true;
+
+  Future<bool> alarmSet(int atMillis, String label) async =>
+      await _call('alarm_set', {'atMillis': atMillis, 'label': label}) == true;
+
+  Future<String?> calendarCreate(String title, int startMillis, int endMillis) =>
+      _call('calendar_create',
+          {'title': title, 'startMillis': startMillis, 'endMillis': endMillis})
+          .then((v) => v?.toString());
+
+  Future<bool> smsSend(String to, String message) async =>
+      await _call('sms_send', {'to': to, 'message': message}) == true;
+
+  Future<bool> callStart(String number) async =>
+      await _call('call_start', {'number': number}) == true;
+}
+
+/// ফোনে না থাকলে সুন্দর ব্যর্থতা।
+Future<String> runNative(Future<String> Function(NativeBridge) block) async {
+  final bridge = NativeBridge();
+  try {
+    return await block(bridge);
+  } on MissingPluginException {
+    return 'ERROR: phone-automation requires the Android app (native bridge '
+        'unavailable here).';
+  } on PlatformException catch (e) {
+    AppLog.e('native-bridge', e);
+    return 'ERROR: ${e.message ?? e.code}';
+  }
+}
