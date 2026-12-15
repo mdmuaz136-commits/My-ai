@@ -7,8 +7,9 @@ import '../../../data/db/database.dart';
 import '../../../domain/mcp/mcp_client.dart';
 import '../../../domain/memory/memory_manager.dart';
 import '../../../domain/skills/skill_loader.dart';
+import '../ondevice/ondevice_screen.dart';
 
-/// লাইব্রেরি: Skills / Memory / MCP (§8–9, §6.3)।
+/// লাইব্রেরি: Skills / Memory / MCP / On-device (§8–9, §6.3, §12)।
 class LibraryScreen extends ConsumerStatefulWidget {
   const LibraryScreen({super.key});
 
@@ -23,7 +24,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
     return DefaultTabController(
-      length: 3,
+      length: 4,
       child: Scaffold(
         appBar: AppBar(
           title: Text(l.navLibrary),
@@ -35,11 +36,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
               Tab(text: 'Skills'),
               Tab(text: 'Memory'),
               Tab(text: 'MCP'),
+              Tab(text: 'On-device'),
             ],
           ),
         ),
         body: const TabBarView(
-          children: [_SkillsTab(), _MemoryTab(), _McpTab()],
+          children: [_SkillsTab(), _MemoryTab(), _McpTab(), OnDeviceScreen()],
         ),
       ),
     );

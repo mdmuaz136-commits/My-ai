@@ -212,5 +212,50 @@ class AppLocalizationsBn extends AppLocalizations {
   String get tasksDelete => 'মুছে ফেলো';
 
   @override
+  String get onDeviceTitle => 'অন-ডিভাইস মডেল';
+
+  @override
+  String onDeviceStorage(Object bytes) {
+    return 'নামানো মডেলগুলো স্টোরেজে $bytes জায়গা নিয়েছে।';
+  }
+
+  @override
+  String get onDeviceEngineNote =>
+      'সৎ নোট: এই বিল্ড GGUF মডেল নামিয়ে জমা রাখতে পারে। চালানোর জন্য নেটিভ llama.cpp প্লাগইন লাগবে — এখনো বান্ডেল করা নেই, তাই Try বোতাম সেটাই জানাবে।';
+
+  @override
+  String get onDeviceUrlField => 'মডেল ফাইলের URL (.gguf)';
+
+  @override
+  String get onDeviceNameField => 'ফাইলের নাম (ঐচ্ছিক)';
+
+  @override
+  String get onDeviceDownload => 'ডাউনলোড';
+
+  @override
+  String get onDevicePause => 'থামাও';
+
+  @override
+  String get onDevicePaused =>
+      'থেমে আছে — আবার ডাউনলোড চাপলে যেখানে ছেড়েছিল সেখান থেকেই চলবে।';
+
+  @override
+  String get onDeviceDone => 'ডাউনলোড শেষ।';
+
+  @override
+  String onDeviceError(Object error) {
+    return 'ডাউনলোড ব্যর্থ: $error';
+  }
+
+  @override
+  String get onDeviceNone => 'এখনো কোনো মডেল নামানো হয়নি।';
+
+  @override
+  String get onDeviceTryLoad => 'চালানোর চেষ্টা';
+
+  @override
+  String get onDeviceDelete => 'মুছে ফেলো';
+
+  @override
   String get errorGeneric => 'কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।';
 }

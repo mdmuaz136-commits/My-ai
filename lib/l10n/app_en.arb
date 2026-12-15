@@ -71,5 +71,18 @@
   "tasksRunNow": "Run at next check",
   "tasksRunHint": "Task queued — it will run at the next background check.",
   "tasksDelete": "Delete",
+  "onDeviceTitle": "On-device models",
+  "onDeviceStorage": "Downloaded models use {bytes} of storage.",
+  "onDeviceEngineNote": "Honest note: this build downloads and stores GGUF models. Running them needs a native llama.cpp plugin that is not bundled yet — the Try button will tell you exactly that.",
+  "onDeviceUrlField": "Model file URL (.gguf)",
+  "onDeviceNameField": "File name (optional)",
+  "onDeviceDownload": "Download",
+  "onDevicePause": "Pause",
+  "onDevicePaused": "Paused — resume with Download (continues from where it stopped).",
+  "onDeviceDone": "Download complete.",
+  "onDeviceError": "Download failed: {error}",
+  "onDeviceNone": "No models downloaded yet.",
+  "onDeviceTryLoad": "Try loading",
+  "onDeviceDelete": "Delete",
   "errorGeneric": "Something went wrong. Please try again."
 }

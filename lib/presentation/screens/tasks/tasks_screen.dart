@@ -74,7 +74,6 @@ class TasksScreen extends ConsumerWidget {
                 ),
                 trailing: PopupMenuButton<String>(
                   onSelected: (v) async {
-                    final scheduler = Scheduler(db);
                     if (v == 'toggle') {
                       await (db.update(db.tasks)
                             ..where((x) => x.id.equals(t.id)))

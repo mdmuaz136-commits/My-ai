@@ -213,5 +213,50 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tasksDelete => 'Delete';
 
   @override
+  String get onDeviceTitle => 'On-device models';
+
+  @override
+  String onDeviceStorage(Object bytes) {
+    return 'Downloaded models use $bytes of storage.';
+  }
+
+  @override
+  String get onDeviceEngineNote =>
+      'Honest note: this build downloads and stores GGUF models. Running them needs a native llama.cpp plugin that is not bundled yet — the Try button will tell you exactly that.';
+
+  @override
+  String get onDeviceUrlField => 'Model file URL (.gguf)';
+
+  @override
+  String get onDeviceNameField => 'File name (optional)';
+
+  @override
+  String get onDeviceDownload => 'Download';
+
+  @override
+  String get onDevicePause => 'Pause';
+
+  @override
+  String get onDevicePaused =>
+      'Paused — resume with Download (continues from where it stopped).';
+
+  @override
+  String get onDeviceDone => 'Download complete.';
+
+  @override
+  String onDeviceError(Object error) {
+    return 'Download failed: $error';
+  }
+
+  @override
+  String get onDeviceNone => 'No models downloaded yet.';
+
+  @override
+  String get onDeviceTryLoad => 'Try loading';
+
+  @override
+  String get onDeviceDelete => 'Delete';
+
+  @override
   String get errorGeneric => 'Something went wrong. Please try again.';
 }

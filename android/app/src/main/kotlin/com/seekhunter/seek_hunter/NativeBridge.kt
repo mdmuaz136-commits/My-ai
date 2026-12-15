@@ -114,6 +114,9 @@ object NativeBridge {
                     ctx.startActivity(intent)
                     result.success(true)
                 }
+                "on_device_probe" -> {
+                    result.success("ERROR: no native on-device engine is bundled in this build.")
+                }
                 else -> result.notImplemented()
             }
         } catch (e: Exception) {

@@ -8,8 +8,9 @@ import '../agent/agent_loop.dart';
 import '../agent/permission_gate.dart';
 import '../agent/prompt_assembler.dart';
 import '../memory/memory_manager.dart';
-import '../models/models.dart';
+import '../../data/providers/provider_repository.dart';
 import '../providers/llm_client.dart';
+import '../tools/tool.dart';
 import '../skills/skill_loader.dart';
 import '../tools/file_tools.dart';
 import '../tools/github_tool.dart';
@@ -29,8 +30,7 @@ const String _uniqueName = 'seek-scheduled-run';
 void callbackDispatcher() {
   Workmanager().executeTask((task, inputData) async {
     try {
-      if (task == seekScheduledTaskKey ||
-          task == Workmanager.androidRescheduledTask) {
+      if (task == seekScheduledTaskKey) {
         return await runDueTasksHeadless();
       }
       return true;

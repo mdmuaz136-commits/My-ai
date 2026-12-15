@@ -485,6 +485,84 @@ abstract class AppLocalizations {
   /// **'Delete'**
   String get tasksDelete;
 
+  /// No description provided for @onDeviceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'On-device models'**
+  String get onDeviceTitle;
+
+  /// No description provided for @onDeviceStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded models use {bytes} of storage.'**
+  String onDeviceStorage(Object bytes);
+
+  /// No description provided for @onDeviceEngineNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Honest note: this build downloads and stores GGUF models. Running them needs a native llama.cpp plugin that is not bundled yet — the Try button will tell you exactly that.'**
+  String get onDeviceEngineNote;
+
+  /// No description provided for @onDeviceUrlField.
+  ///
+  /// In en, this message translates to:
+  /// **'Model file URL (.gguf)'**
+  String get onDeviceUrlField;
+
+  /// No description provided for @onDeviceNameField.
+  ///
+  /// In en, this message translates to:
+  /// **'File name (optional)'**
+  String get onDeviceNameField;
+
+  /// No description provided for @onDeviceDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get onDeviceDownload;
+
+  /// No description provided for @onDevicePause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get onDevicePause;
+
+  /// No description provided for @onDevicePaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused — resume with Download (continues from where it stopped).'**
+  String get onDevicePaused;
+
+  /// No description provided for @onDeviceDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Download complete.'**
+  String get onDeviceDone;
+
+  /// No description provided for @onDeviceError.
+  ///
+  /// In en, this message translates to:
+  /// **'Download failed: {error}'**
+  String onDeviceError(Object error);
+
+  /// No description provided for @onDeviceNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No models downloaded yet.'**
+  String get onDeviceNone;
+
+  /// No description provided for @onDeviceTryLoad.
+  ///
+  /// In en, this message translates to:
+  /// **'Try loading'**
+  String get onDeviceTryLoad;
+
+  /// No description provided for @onDeviceDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get onDeviceDelete;
+
   /// No description provided for @errorGeneric.
   ///
   /// In en, this message translates to:

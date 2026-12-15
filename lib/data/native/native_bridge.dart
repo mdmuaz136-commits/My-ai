@@ -58,6 +58,9 @@ class NativeBridge {
 
   Future<bool> callStart(String number) async =>
       await _call('call_start', {'number': number}) == true;
+
+  Future<String?> probeOnDevice() =>
+      _call('on_device_probe', {}).then((v) => v?.toString());
 }
 
 /// ফোনে না থাকলে সুন্দর ব্যর্থতা।

@@ -71,5 +71,18 @@
   "tasksRunNow": "পরের চেকে চালাও",
   "tasksRunHint": "টাস্ক কুয়িউ হয়েছে — পরের ব্যাকগ্রাউন্ড চেকে চলবে।",
   "tasksDelete": "মুছে ফেলো",
+  "onDeviceTitle": "অন-ডিভাইস মডেল",
+  "onDeviceStorage": "নামানো মডেলগুলো স্টোরেজে {bytes} জায়গা নিয়েছে।",
+  "onDeviceEngineNote": "সৎ নোট: এই বিল্ড GGUF মডেল নামিয়ে জমা রাখতে পারে। চালানোর জন্য নেটিভ llama.cpp প্লাগইন লাগবে — এখনো বান্ডেল করা নেই, তাই Try বোতাম সেটাই জানাবে।",
+  "onDeviceUrlField": "মডেল ফাইলের URL (.gguf)",
+  "onDeviceNameField": "ফাইলের নাম (ঐচ্ছিক)",
+  "onDeviceDownload": "ডাউনলোড",
+  "onDevicePause": "থামাও",
+  "onDevicePaused": "থেমে আছে — আবার ডাউনলোড চাপলে যেখানে ছেড়েছিল সেখান থেকেই চলবে।",
+  "onDeviceDone": "ডাউনলোড শেষ।",
+  "onDeviceError": "ডাউনলোড ব্যর্থ: {error}",
+  "onDeviceNone": "এখনো কোনো মডেল নামানো হয়নি।",
+  "onDeviceTryLoad": "চালানোর চেষ্টা",
+  "onDeviceDelete": "মুছে ফেলো",
   "errorGeneric": "কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।"
 }
