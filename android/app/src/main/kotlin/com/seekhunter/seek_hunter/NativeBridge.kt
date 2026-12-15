@@ -116,6 +116,12 @@ object NativeBridge {
                     ctx.startActivity(intent)
                     result.success(true)
                 }
+                "sandbox_info" -> {
+                    result.success(mapOf(
+                        "filesDir" to ctx.filesDir.absolutePath,
+                        "nativeLibDir" to ctx.applicationInfo.nativeLibraryDir
+                    ))
+                }
                 "on_device_probe" -> {
                     result.success("ERROR: no native on-device engine is bundled in this build.")
                 }

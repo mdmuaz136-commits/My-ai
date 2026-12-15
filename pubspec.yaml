@@ -29,6 +29,9 @@ dependencies:
   # Networking (used from M2 for provider streaming)
   dio: ^5.7.0
 
+  # Upgrade 1: tar.gz rootfs extraction for the built-in Linux sandbox
+  archive: ^4.7.1
+
   # M3: file attachments
   file_picker: ^10.3.3
 

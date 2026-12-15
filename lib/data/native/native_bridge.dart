@@ -59,6 +59,14 @@ class NativeBridge {
   Future<bool> callStart(String number) async =>
       await _call('call_start', {'number': number}) == true;
 
+  Future<Map<String, String>?> sandboxInfo() async {
+    final v = await _call('sandbox_info', {});
+    if (v is Map) {
+      return v.map((k, value) => MapEntry(k.toString(), value.toString()));
+    }
+    return null;
+  }
+
   Future<String?> probeOnDevice() =>
       _call('on_device_probe', {}).then((v) => v?.toString());
 }

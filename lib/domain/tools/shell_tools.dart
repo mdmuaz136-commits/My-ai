@@ -3,21 +3,29 @@ import '../../core/truncation.dart';
 import 'dart:convert';
 import 'dart:io';
 
+import '../sandbox/linux_sandbox.dart';
 import 'tool.dart';
 
 /// terminal_run — প্রজেক্ট ফোল্ডারে শেল কমান্ড (ask)।
-/// Android-এ /system/bin/sh চলে; PATH সীমিত — সীমাবদ্ধতা আউটপুটেই জানানো হয়।
+/// Built-in Linux sandbox (proot + Alpine) ইনস্টল থাকলে সেখানে চলে —
+/// প্রজেক্ট ফোল্ডার /workspace-এ bind-mount হয়। না থাকলে সীমিত Android
+/// সিস্টেম শেলে fallback (আউটপুটে সেটা স্পষ্ট জানানো হয়)।
 class TerminalRunTool extends AgentTool {
-  TerminalRunTool({this.timeout = const Duration(minutes: 2)});
+  TerminalRunTool({this.timeout = const Duration(minutes: 2), LinuxSandbox? sandbox})
+      : _sandbox = sandbox ?? LinuxSandbox();
 
+  final LinuxSandbox _sandbox;
   final Duration timeout;
 
   @override
   String get name => 'terminal_run';
   @override
   String get description =>
-      'Run a shell command in the project folder (Android system shell; '
-      'limited binaries available). Returns stdout/stderr and exit code.';
+      'Run a shell command in the project folder. Uses the built-in Linux '
+      'sandbox (proot/Alpine with bash, python3, nodejs, npm, git) when '
+      'installed — the project is mounted at /workspace. Falls back to the '
+      'limited Android system shell otherwise. Returns stdout/stderr and '
+      'exit code.';
   @override
   ToolPermission get permission => ToolPermission.ask;
 
@@ -33,6 +41,32 @@ class TerminalRunTool extends AgentTool {
   @override
   Future<String> run(Map<String, dynamic> args, ToolContext context) async {
     final command = args['command'].toString();
+    if (await _sandbox.isInstalled()) {
+      return _runInSandbox(command, context);
+    }
+    return _runSystemShell(command, context);
+  }
+
+  Future<String> _runInSandbox(
+      String command, ToolContext context) async {
+    final out = StringBuffer();
+    final code = await _sandbox.run(
+      command,
+      bindHostDir: context.projectRoot,
+      guestWorkingDir: '/workspace',
+      timeout: timeout,
+      onLine: (line) {
+        out.writeln(line);
+        if (out.length > 20000) _sandbox.kill();
+      },
+    );
+    var text = smartTruncate(out.toString(), maxChars: 6000);
+    text = redactSecrets(text);
+    return '$text(exit $code)';
+  }
+
+  Future<String> _runSystemShell(
+      String command, ToolContext context) async {
     final process = await Process.start(
       _shellPath(),
       ['-c', command],
@@ -60,7 +94,8 @@ class TerminalRunTool extends AgentTool {
 
     var text = smartTruncate(out.toString(), maxChars: 6000);
     text = redactSecrets(text);
-    return '$text(exit $code)';
+    return '$text(exit $code) [limited system shell — set up the Linux '
+        'sandbox in the Terminal tab for bash/python3/nodejs/npm/git]';
   }
 
   static String _shellPath() {
