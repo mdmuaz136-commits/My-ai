@@ -1,0 +1,63 @@
+name: seek_hunter
+description: "Seek Hunter — personal, mobile-first AI agent app with a Hermes-style cognitive harness."
+publish_to: "none"
+version: 0.1.0+1
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  intl: any
+
+  # State management
+  flutter_riverpod: ^2.6.1
+
+  # Local database (Drift / SQLite)
+  drift: ^2.20.0
+  sqlite3_flutter_libs: ^0.5.24
+  path_provider: ^2.1.4
+  path: ^1.9.0
+
+  # Secure storage (Android Keystore backed) + app lock
+  flutter_secure_storage: ^9.2.4
+  local_auth: ^2.3.0
+
+  # Networking (used from M2 for provider streaming)
+  dio: ^5.7.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+  drift_dev: ^2.20.0
+  build_runner: ^2.4.12
+
+# sqlite3 প্যাকেজের native-assets হুকের নিয়ম:
+# - লিনাক্সে (লোকাল টেস্ট) সিস্টেমের sqlite3 লাইব্রেরি ব্যবহার হয়
+# - Android-এ (APK বিল্ড) ডিফল্ট precompiled লাইব্রেরি নামানো হয়
+hooks:
+  user_defines:
+    sqlite3:
+      source:
+        linux: system
+        default: sqlite3
+
+flutter:
+  uses-material-design: true
+  generate: true
+
+  assets:
+    - assets/fonts/
+
+  fonts:
+    - family: NotoSansBengali
+      fonts:
+        - asset: assets/fonts/NotoSansBengali-Regular.ttf
+        - asset: assets/fonts/NotoSansBengali-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/NotoSansBengali-Bold.ttf
+          weight: 700

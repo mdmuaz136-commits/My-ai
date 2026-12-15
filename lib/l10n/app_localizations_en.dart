@@ -1,0 +1,189 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for English (`en`).
+class AppLocalizationsEn extends AppLocalizations {
+  AppLocalizationsEn([String locale = 'en']) : super(locale);
+
+  @override
+  String get appTitle => 'Seek Hunter';
+
+  @override
+  String get navNewChat => 'New chat';
+
+  @override
+  String get navHistory => 'Chat history';
+
+  @override
+  String get navTasks => 'Tasks';
+
+  @override
+  String get navLibrary => 'Library';
+
+  @override
+  String get navSettings => 'Settings & usage';
+
+  @override
+  String get tabChat => 'Chat';
+
+  @override
+  String get tabFiles => 'Files';
+
+  @override
+  String get tabTerminal => 'Terminal';
+
+  @override
+  String get autonomySmart => 'Smart';
+
+  @override
+  String get autonomyAskEverything => 'Ask everything';
+
+  @override
+  String get autonomyFullAuto => 'Full auto';
+
+  @override
+  String get chatEmptyGreeting => 'Seek Hunter';
+
+  @override
+  String get chatEmptySubtitle =>
+      'Your personal AI agent. What should we hunt today?';
+
+  @override
+  String get suggestion1 => 'Plan a small project';
+
+  @override
+  String get suggestion2 => 'Research a topic and summarize';
+
+  @override
+  String get suggestion3 => 'Write and fix code in my project';
+
+  @override
+  String get suggestion4 => 'Automate a phone task';
+
+  @override
+  String get inputHint => 'Message Seek Hunter…';
+
+  @override
+  String comingSoon(int milestone) {
+    return 'Coming in M$milestone';
+  }
+
+  @override
+  String get attachTooltip => 'Attach image, file or PDF';
+
+  @override
+  String get voiceTooltip => 'Voice input (bn / en)';
+
+  @override
+  String get modelPickerTooltip => 'Pick a model';
+
+  @override
+  String get sendTooltip => 'Send';
+
+  @override
+  String get settingsTitle => 'Settings';
+
+  @override
+  String get settingsLanguage => 'Language';
+
+  @override
+  String get settingsLanguageAuto => 'Follow phone language';
+
+  @override
+  String get settingsTheme => 'Theme';
+
+  @override
+  String get themeDark => 'Dark';
+
+  @override
+  String get themeLight => 'Light';
+
+  @override
+  String get themeSystem => 'System';
+
+  @override
+  String get settingsAppLock => 'App lock (fingerprint / PIN)';
+
+  @override
+  String get settingsData => 'Data (backup / export)';
+
+  @override
+  String get settingsAdvanced => 'Advanced';
+
+  @override
+  String get settingsProviders => 'AI providers';
+
+  @override
+  String get onboardingTitle => 'Welcome to Seek Hunter';
+
+  @override
+  String get onboardingLanguageTitle => 'Choose your language';
+
+  @override
+  String get onboardingLanguageBody =>
+      'You can change this anytime in Settings.';
+
+  @override
+  String get onboardingProviderTitle => 'Add your first AI provider';
+
+  @override
+  String get onboardingProviderBody =>
+      'In the next milestone (M2) you will add Gemini, Mistral, DeepSeek, OpenRouter, Groq or any custom OpenAI-compatible provider. You can skip for now.';
+
+  @override
+  String get onboardingPermissionsTitle => 'Phone permissions (optional)';
+
+  @override
+  String get onboardingPermissionsBody =>
+      'Seek Hunter can read notifications, automate taps, and more — always with your approval. You can grant permissions later from Settings.';
+
+  @override
+  String get onboardingSecurityTitle => 'App lock & sample prompt';
+
+  @override
+  String get onboardingSecurityBody =>
+      'Protect the app with your fingerprint or device PIN, then try your first prompt.';
+
+  @override
+  String get onboardingNext => 'Next';
+
+  @override
+  String get onboardingSkip => 'Skip';
+
+  @override
+  String get onboardingDone => 'Start hunting';
+
+  @override
+  String get lockTitle => 'Seek Hunter is locked';
+
+  @override
+  String get lockSubtitle => 'Unlock with your fingerprint or device PIN.';
+
+  @override
+  String get lockUnlock => 'Unlock';
+
+  @override
+  String get unlockFailed => 'Unlock failed. Try again.';
+
+  @override
+  String get historyEmpty =>
+      'No chats yet. Your conversations will appear here.';
+
+  @override
+  String get librarySkills => 'Skills';
+
+  @override
+  String get libraryMemory => 'Memory';
+
+  @override
+  String get libraryMcp => 'MCP servers';
+
+  @override
+  String get tasksEmpty => 'No scheduled tasks yet.';
+
+  @override
+  String get errorGeneric => 'Something went wrong. Please try again.';
+}
