@@ -3,12 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../domain/agent/agent_loop.dart' show ApprovalRequest;
 import '../../../domain/chat/chat_controller.dart';
 import '../../../domain/models/models.dart';
 import '../../../data/providers/provider_repository.dart';
 
-/// আসল চ্যাট স্ক্রিন (M2+): বাবল-ছাড়া স্ট্রিমিং টেক্সট, স্টপ বাটন,
-/// মডেল পিকার চিপ, খালি অবস্থায় সাজেশন চিপ।
+/// আসল চ্যাট স্ক্রিন: বাবল-ছাড়া স্ট্রিমিং, প্ল্যান কার্ড, টুল চিপ,
+/// পারমিশন বটম শিট, স্টপ বাটন, মডেল পিকার।
 class ChatScreen extends ConsumerStatefulWidget {
   const ChatScreen({super.key});
 
@@ -32,15 +33,105 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final l = AppLocalizations.of(context)!;
     final chat = ref.watch(chatControllerProvider).value ?? const ChatState();
 
+    // পারমিশন বটম শিট (§5.4)।
+    ref.listen(chatControllerProvider, (prev, next) {
+      final approval = next.value?.pendingApproval;
+      if (approval != null && prev?.value?.pendingApproval == null) {
+        _showPermissionSheet(context, approval);
+      }
+    });
+
     return Column(
       children: [
         Expanded(
-          child: chat.messages.isEmpty
+          child: (chat.messages.isEmpty && chat.activity.isEmpty)
               ? _buildEmpty(context, l)
-              : _buildMessageList(context, chat),
+              : _buildChatList(context, chat),
         ),
         _buildInputBar(context, l, chat),
       ],
+    );
+  }
+
+  void _showPermissionSheet(BuildContext context, ApprovalRequest request) {
+    showModalBottomSheet<void>(
+      context: context,
+      isDismissible: false,
+      enableDrag: false,
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.gpp_maybe_outlined,
+                        color: AppColors.accentPurple),
+                    const SizedBox(width: 8),
+                    Text('Permission needed',
+                        style: Theme.of(context)
+                            .textTheme
+                            .titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w700)),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text('Tool: ${request.toolName}'),
+                const SizedBox(height: 4),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.darkSurfaceHigh,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    request.arguments.entries
+                        .map((e) => '${e.key}: ${e.value}')
+                        .join('\n'),
+                    style: const TextStyle(
+                        fontFamily: 'monospace', fontSize: 12),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(request.reason,
+                    style: Theme.of(context).textTheme.bodySmall),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () {
+                          ref
+                              .read(chatControllerProvider.notifier)
+                              .respondApproval(false);
+                          Navigator.pop(sheetContext);
+                        },
+                        child: const Text('Deny'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: () {
+                          ref
+                              .read(chatControllerProvider.notifier)
+                              .respondApproval(true);
+                          Navigator.pop(sheetContext);
+                        },
+                        child: const Text('Allow once'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -57,7 +148,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const SeekHunterLogoInline(),
+            Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [AppColors.accentBlue, AppColors.accentPurple],
+                ),
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: const Icon(Icons.travel_explore, size: 32),
+            ),
             const SizedBox(height: 16),
             Text(
               l.chatEmptyGreeting,
@@ -81,10 +182,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               alignment: WrapAlignment.center,
               children: [
                 for (final s in suggestions)
-                  ActionChip(
-                    label: Text(s),
-                    onPressed: () => _send(s),
-                  ),
+                  ActionChip(label: Text(s), onPressed: () => _send(s)),
               ],
             ),
           ],
@@ -93,20 +191,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     );
   }
 
-  Widget _buildMessageList(BuildContext context, ChatState chat) {
+  Widget _buildChatList(BuildContext context, ChatState chat) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scroll.hasClients) {
         _scroll.jumpTo(_scroll.position.maxScrollExtent);
       }
     });
-    return ListView.builder(
+    final widgets = <Widget>[
+      for (final a in chat.activity) _ActivityBlock(item: a),
+      for (final m in chat.messages) _MessageBlock(message: m),
+    ];
+    return ListView(
       controller: _scroll,
       padding: const EdgeInsets.all(16),
-      itemCount: chat.messages.length,
-      itemBuilder: (context, i) {
-        final m = chat.messages[i];
-        return _MessageBlock(message: m);
-      },
+      children: widgets,
     );
   }
 
@@ -168,7 +266,107 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 }
 
-/// এক মেসেজ-ব্লক: বাবল নেই, পুরো প্রস্থে পাতলা লেখা (ChatGPT-স্টাইল)।
+/// প্ল্যান কার্ড বা টুল চিপ।
+class _ActivityBlock extends StatelessWidget {
+  const _ActivityBlock({required this.item});
+
+  final ActivityItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    if (item is PlanActivity) {
+      final plan = item as PlanActivity;
+      return Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: AppColors.darkSurface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.accentPurple.withAlpha(80)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.checklist, size: 16, color: AppColors.accentPurple),
+                const SizedBox(width: 6),
+                Text('Plan',
+                    style: Theme.of(context)
+                        .textTheme
+                        .labelMedium
+                        ?.copyWith(fontWeight: FontWeight.w700)),
+              ],
+            ),
+            const SizedBox(height: 6),
+            for (final p in plan.items)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    p.done ? Icons.check_box : Icons.check_box_outline_blank,
+                    size: 15,
+                    color: p.done ? AppColors.success : AppColors.textSecondaryDark,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      p.text,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                ],
+              ),
+          ],
+        ),
+      );
+    }
+
+    final tool = item as ToolActivity;
+    final (icon, color) = switch (tool.status) {
+      ToolChipStatus.running => (Icons.sync, AppColors.accentBlue),
+      ToolChipStatus.done => (Icons.check_circle, AppColors.success),
+      ToolChipStatus.denied => (Icons.block, AppColors.textSecondaryDark),
+      ToolChipStatus.error => (Icons.error_outline, AppColors.danger),
+    };
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: AppColors.darkSurface,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 15, color: color),
+            const SizedBox(width: 8),
+            Text(
+              tool.name,
+              style: Theme.of(context)
+                  .textTheme
+                  .labelMedium
+                  ?.copyWith(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                tool.output ?? tool.argsPreview,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context)
+                    .textTheme
+                    .labelSmall
+                    ?.copyWith(color: AppColors.textSecondaryDark),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// এক মেসেজ-ব্লক: বাবল নেই, পুরো প্রস্থে।
 class _MessageBlock extends StatelessWidget {
   const _MessageBlock({required this.message});
 
@@ -191,47 +389,17 @@ class _MessageBlock extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          if (message.thinking != null &&
-              message.thinking!.isNotEmpty &&
-              !isUser)
-            const _ThinkingHint(),
-          if (message.error != null)
-            Text(message.error!, style: const TextStyle(color: AppColors.danger))
-          else
-            SelectableText(
-              message.content +
-                  (message.isStreaming ? ' ▌' : ''),
-              style: theme.textTheme.bodyLarge?.copyWith(height: 1.5),
-            ),
+          SelectableText(
+            message.content + (message.isStreaming ? ' ▌' : ''),
+            style: theme.textTheme.bodyLarge?.copyWith(height: 1.5),
+          ),
         ],
       ),
     );
   }
 }
 
-class _ThinkingHint extends StatelessWidget {
-  const _ThinkingHint();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Row(
-        children: [
-          const Icon(Icons.psychology_outlined,
-              size: 14, color: AppColors.accentPurple),
-          const SizedBox(width: 4),
-          Text('Thinking…',
-              style: theme.textTheme.labelSmall
-                  ?.copyWith(color: AppColors.textSecondaryDark)),
-        ],
-      ),
-    );
-  }
-}
-
-/// মডেল পিকার চিপ: প্রোভাইডার/মডেল বাছাই (mid-chat switch)।
+/// মডেল পিকার চিপ।
 class _ModelPickerChip extends ConsumerStatefulWidget {
   const _ModelPickerChip();
 
@@ -284,26 +452,6 @@ class _ModelPickerChipState extends ConsumerState<_ModelPickerChip> {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// ছোট লোগো (চ্যাট খালি অবস্থায়)।
-class SeekHunterLogoInline extends StatelessWidget {
-  const SeekHunterLogoInline({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 64,
-      height: 64,
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [AppColors.accentBlue, AppColors.accentPurple],
-        ),
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: const Icon(Icons.travel_explore, size: 32),
     );
   }
 }

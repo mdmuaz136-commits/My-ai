@@ -1,30 +1,35 @@
 import 'dart:async';
 
+import 'package:drift/drift.dart' show OrderingTerm, Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:drift/drift.dart' show OrderingTerm, Value;
 import '../../data/db/database.dart';
 import '../../data/providers/provider_repository.dart';
-import '../../domain/models/models.dart';
+import '../models/models.dart';
+import '../tools/ask_user_tool.dart';
+import '../tools/file_tools.dart';
+import '../tools/tool.dart';
+import '../tools/web_tools.dart';
+import '../agent/agent_loop.dart';
+import '../agent/permission_gate.dart';
+import '../agent/prompt_assembler.dart';
 
-/// চ্যাট স্টেট: বর্তমান চ্যাটের মেসেজ, স্ট্রিমিং, স্টপ।
+/// চ্যাটে দেখানো এক মেসেজ (বাবল-ছাড়া)।
 class ChatMessageView {
   const ChatMessageView({
     this.id,
     required this.role,
     required this.content,
-    this.thinking,
-    this.usage,
     this.isStreaming = false,
+    this.usage,
     this.error,
   });
 
-  final int? id; // DB-তে সেভ হলে id
+  final int? id;
   final String role;
   final String content;
-  final StringBuffer? thinking; // কোলাপ্সড "Thinking…" ব্লকের জন্য
-  final Usage? usage;
   final bool isStreaming;
+  final Usage? usage;
   final String? error;
 
   ChatMessageView copyWith({
@@ -37,63 +42,115 @@ class ChatMessageView {
       id: id,
       role: role,
       content: content ?? this.content,
-      thinking: thinking,
-      usage: usage ?? this.usage,
       isStreaming: isStreaming ?? this.isStreaming,
+      usage: usage ?? this.usage,
       error: error ?? this.error,
     );
   }
+}
+
+/// চ্যাটের "অ্যাক্টিভিটি" — প্ল্যান কার্ড ও টুল-কল চিপ।
+sealed class ActivityItem {
+  const ActivityItem();
+}
+
+class PlanActivity extends ActivityItem {
+  PlanActivity(this.items);
+  final List<PlanItem> items;
+}
+
+enum ToolChipStatus { running, done, denied, error }
+
+class ToolActivity extends ActivityItem {
+  ToolActivity({
+    required this.callId,
+    required this.name,
+    required this.argsPreview,
+    this.status = ToolChipStatus.running,
+    this.output,
+  });
+
+  final String callId;
+  final String name;
+  final String argsPreview;
+  final ToolChipStatus status;
+  final String? output;
+
+  ToolActivity copyWith({ToolChipStatus? status, String? output}) =>
+      ToolActivity(
+        callId: callId,
+        name: name,
+        argsPreview: argsPreview,
+        status: status ?? this.status,
+        output: output ?? this.output,
+      );
 }
 
 class ChatState {
   const ChatState({
     this.chatId,
     this.messages = const [],
+    this.activity = const [],
     this.busy = false,
     this.modelRef,
+    this.autonomy = AutonomyMode.smart,
+    this.pendingApproval,
   });
 
   final int? chatId;
   final List<ChatMessageView> messages;
+  final List<ActivityItem> activity;
   final bool busy;
   final ModelRef? modelRef;
+  final AutonomyMode autonomy;
+
+  /// অনুমোদনের অপেক্ষায় থাকা অনুরোধ → Bottom Sheet দেখায়।
+  final ApprovalRequest? pendingApproval;
 
   ChatState copyWith({
     int? chatId,
     List<ChatMessageView>? messages,
+    List<ActivityItem>? activity,
     bool? busy,
     ModelRef? modelRef,
+    AutonomyMode? autonomy,
+    ApprovalRequest? pendingApproval,
+    bool clearApproval = false,
   }) {
     return ChatState(
       chatId: chatId ?? this.chatId,
       messages: messages ?? this.messages,
+      activity: activity ?? this.activity,
       busy: busy ?? this.busy,
       modelRef: modelRef ?? this.modelRef,
+      autonomy: autonomy ?? this.autonomy,
+      pendingApproval:
+          clearApproval ? null : (pendingApproval ?? this.pendingApproval),
     );
   }
 }
 
+/// Hermes-চালিত চ্যাট কন্ট্রোলার।
 class ChatController extends AsyncNotifier<ChatState> {
   CancelSignal? _cancel;
+  Completer<bool>? _approvalCompleter;
 
   @override
-  Future<ChatState> build() async {
-    return const ChatState();
-  }
+  Future<ChatState> build() async => const ChatState();
 
   Future<void> newChat() async {
-    state = const AsyncData(ChatState());
+    state = AsyncData(ChatState(autonomy: _current().autonomy));
   }
 
-  /// পুরনো চ্যাট খোলা (ড্রয়ার থেকে)।
   Future<void> openChat(int chatId) async {
     final db = ref.read(appDatabaseProvider);
     final rows = await (db.select(db.messages)
           ..where((m) => m.chatId.equals(chatId))
           ..orderBy([(m) => OrderingTerm.asc(m.createdAt)]))
         .get();
-    state = AsyncData(ChatState(
+    state = AsyncData(_current().copyWith(
       chatId: chatId,
+      activity: [],
       messages: [
         for (final r in rows)
           ChatMessageView(id: r.id, role: r.role, content: r.content),
@@ -101,44 +158,58 @@ class ChatController extends AsyncNotifier<ChatState> {
     ));
   }
 
-  /// মডেল পাল্টানো — হিস্টোরি থাকে (§4.5)।
-  Future<void> setModel(ModelRef ref) async {
-    final s = state.value;
-    if (s == null) return;
-    state = AsyncData(s.copyWith(modelRef: ref));
+  void setModel(ModelRef ref2) {
+    state = AsyncData(_current().copyWith(modelRef: ref2));
+  }
+
+  /// অটোনমি চিপ: Ask everything → Smart → Full auto → ঘুরে ফেরে।
+  void cycleAutonomy() {
+    final cur = _current().autonomy;
+    final next = switch (cur) {
+      AutonomyMode.askEverything => AutonomyMode.smart,
+      AutonomyMode.smart => AutonomyMode.fullAuto,
+      AutonomyMode.fullAuto => AutonomyMode.askEverything,
+    };
+    state = AsyncData(_current().copyWith(autonomy: next));
+  }
+
+  /// Permission sheet-এর উত্তর।
+  void respondApproval(bool approved) {
+    _approvalCompleter?.complete(approved);
+    state = AsyncData(_current().copyWith(clearApproval: true));
   }
 
   Future<void> send(String text) async {
-    final s = state.value;
-    if (s == null || s.busy || text.trim().isEmpty) return;
+    final s = _current();
+    if (s.busy || text.trim().isEmpty) return;
     final db = ref.read(appDatabaseProvider);
 
     final chatId = s.chatId ?? await db.createChat(title: _titleFrom(text));
-    final userMsg = ChatMessageView(role: 'user', content: text);
-    final assistantMsg = ChatMessageView(
-        role: 'assistant', content: '', isStreaming: true, thinking: StringBuffer());
-
     state = AsyncData(s.copyWith(
       chatId: chatId,
       busy: true,
-      messages: [...s.messages, userMsg, assistantMsg],
+      messages: [
+        ...s.messages,
+        ChatMessageView(role: 'user', content: text),
+        ChatMessageView(role: 'assistant', content: '', isStreaming: true),
+      ],
+      activity: [],
     ));
-
     _cancel = CancelSignal();
     await db.addMessage(chatId: chatId, role: 'user', content: text);
 
     try {
       final model = s.modelRef ?? await _defaultModel();
       if (model == null) {
-        _finishAssistant('No provider configured yet. Add one in Settings.');
+        _finish('No provider configured yet. Add one from Settings → AI providers.');
         return;
       }
-      final provider = await ref.read(providerRepositoryProvider).loadProvider(model.providerId);
+      final provider =
+          await ref.read(providerRepositoryProvider).loadProvider(model.providerId);
       if (provider == null) {
-        _finishAssistant('Provider or API key missing for model ${model.modelId}.');
+        _finish('Provider or API key missing for model ${model.modelId}.');
         return;
       }
-
       final client = ProviderRepository.clientFor(
         apiFormat: provider.apiFormat,
         baseUrl: provider.row.baseUrl,
@@ -146,68 +217,158 @@ class ChatController extends AsyncNotifier<ChatState> {
         modelId: model.modelId,
       );
 
+      final registry = _buildRegistry();
+      final loop = AgentLoop(
+        client: client,
+        registry: registry,
+        gate: PermissionGate(),
+        requestApproval: _requestApproval,
+        autonomyMode: _current().autonomy,
+      );
+
+      final prompt = assemblePrompt(
+        now: DateTime.now(),
+        deviceContext: 'Seek Hunter v0.1 on Android (M-build)',
+        tools: registry.specs(),
+        memoryNotes: '', // M6: memory manager থেকে আসবে
+        matchedSkills: '', // M6: skill loader থেকে আসবে
+      );
+
       final history = [
-        LlmMessage(role: 'system', content: _systemPrompt()),
-        for (final m in s.messages) LlmMessage(role: m.role, content: m.content),
-        LlmMessage(role: 'user', content: text),
+        for (final m in s.messages)
+          LlmMessage(role: m.role, content: m.content),
       ];
 
       final buffer = StringBuffer();
       Usage? usage;
-      await for (final event in client.streamChat(
-        messages: history,
+      await for (final ev in loop.run(
+        systemPrompt: prompt.systemMessage,
+        history: history,
+        userMessage: text,
         options: LlmOptions(cancelToken: _cancel),
       )) {
-        if (event is TextDelta) {
-          buffer.write(event.delta);
-          _updateAssistant((m) => m.copyWith(content: buffer.toString()));
-        } else if (event is ReasoningDelta) {
-          assistantMsg.thinking?.write(event.delta);
-        } else if (event is UsageEvent) {
-          usage = event.usage;
-          await _logUsage(chatId, model, usage);
-        } else if (event is ErrorEvent) {
-          _finishAssistant('⚠️ ${event.message}');
-          return;
-        } else if (event is DoneEvent) {
-          break;
+        switch (ev) {
+          case AgentTextDelta():
+            buffer.write(ev.delta);
+            _updateAssistant(buffer.toString(), isStreaming: true);
+          case AgentThinkingDelta():
+            break; // M3: আলাদা thinking ব্লকে দেখানো হবে
+          case PlanUpdated():
+            _upsertPlan(ev.items);
+          case AgentToolStarted():
+            _upsertTool(ToolActivity(
+              callId: ev.call.id,
+              name: ev.call.name,
+              argsPreview: _previewArgs(ev.call.arguments),
+              status: ev.approved
+                  ? ToolChipStatus.running
+                  : ToolChipStatus.denied,
+            ));
+          case AgentToolResult():
+            _upsertTool(ToolActivity(
+              callId: ev.call.id,
+              name: ev.call.name,
+              argsPreview: _previewArgs(ev.call.arguments),
+              status: ev.isError ? ToolChipStatus.error : ToolChipStatus.done,
+              output: ev.output,
+            ));
+          case AgentUsage():
+            usage = ev.usage;
+            await _logUsage(chatId, model, ev.usage);
+          case AgentFinished():
+            if (ev.error != null) {
+              _finish('${buffer.isEmpty ? '' : '$buffer\n\n'}⚠️ ${ev.error}',
+                  usage: usage);
+              return;
+            }
         }
       }
-      await db.addMessage(chatId: chatId, role: 'assistant', content: buffer.toString());
-      _finishAssistant(buffer.toString(), usage: usage);
+      final finalText = buffer.toString().isEmpty
+          ? '(done)'
+          : buffer.toString();
+      await db.addMessage(
+          chatId: chatId, role: 'assistant', content: finalText);
+      _finish(finalText, usage: usage);
     } catch (e) {
-      _finishAssistant('⚠️ $e');
+      _finish('⚠️ $e');
     }
   }
 
-  /// Stop বাটন — চলমান স্ট্রিম বাতিল।
-  void stop() {
-    _cancel?.cancel();
+  void stop() => _cancel?.cancel();
+
+  // ---- internals ----
+
+  ChatState _current() => state.value ?? const ChatState();
+
+  ToolRegistry _buildRegistry() {
+    final registry = ToolRegistry()
+      ..register(AskUserTool())
+      ..register(WebSearchTool())
+      ..register(WebFetchTool());
+    registerFileTools(registry);
+    return registry;
   }
 
-  void _updateAssistant(ChatMessageView Function(ChatMessageView) f) {
-    final s = state.value;
-    if (s == null || s.messages.isEmpty) return;
-    final msgs = List<ChatMessageView>.from(s.messages);
-    msgs[msgs.length - 1] = f(msgs.last);
-    state = AsyncData(s.copyWith(messages: msgs));
+  Future<bool> _requestApproval(ApprovalRequest request) async {
+    _approvalCompleter = Completer<bool>();
+    state = AsyncData(_current().copyWith(pendingApproval: request));
+    return _approvalCompleter!.future;
   }
 
-  void _finishAssistant(String content, {Usage? usage}) {
-    _updateAssistant((m) => m.copyWith(content: content, isStreaming: false, usage: usage));
-    state = AsyncData(state.value!.copyWith(busy: false));
+  void _updateAssistant(String content, {bool isStreaming = false}) {
+    _mutateMessages((msgs) {
+      final copy = List<ChatMessageView>.from(msgs);
+      copy[copy.length - 1] = copy.last.copyWith(
+        content: content,
+        isStreaming: isStreaming,
+      );
+      return copy;
+    });
+  }
+
+  void _mutateMessages(List<ChatMessageView> Function(List<ChatMessageView>) f) {
+    final s = _current();
+    state = AsyncData(s.copyWith(messages: f(s.messages)));
+  }
+
+  void _finish(String content, {Usage? usage}) {
+    _updateAssistant(content, isStreaming: false);
+    state = AsyncData(_current().copyWith(busy: false));
+  }
+
+  void _upsertPlan(List<PlanItem> items) {
+    final activity = List<ActivityItem>.from(_current().activity)
+      ..removeWhere((a) => a is PlanActivity)
+      ..insert(0, PlanActivity(items));
+    state = AsyncData(_current().copyWith(activity: activity));
+  }
+
+  void _upsertTool(ToolActivity tool) {
+    final activity = List<ActivityItem>.from(_current().activity);
+    final idx = activity
+        .indexWhere((a) => a is ToolActivity && a.callId == tool.callId);
+    if (idx >= 0) {
+      activity[idx] = tool;
+    } else {
+      activity.add(tool);
+    }
+    state = AsyncData(_current().copyWith(activity: activity));
+  }
+
+  static String _previewArgs(Map<String, dynamic> args) {
+    if (args.isEmpty) return '';
+    final first = args.entries.first;
+    var v = first.value.toString();
+    if (v.length > 40) v = '${v.substring(0, 40)}…';
+    return '${first.key}: $v';
   }
 
   Future<ModelRef?> _defaultModel() async {
-    final providers = await ref.read(providerRepositoryProvider).listProviders();
+    final providers =
+        await ref.read(providerRepositoryProvider).listProviders();
     if (providers.isEmpty) return null;
-    // সাধারণ ডিফল্ট: প্রথম প্রোভাইডারের প্রথম মডেল (M3-এ সেটিংস থেকে হবে)।
     return ModelRef(providerId: providers.first.id, modelId: 'default');
   }
-
-  String _systemPrompt() =>
-      'You are Seek Hunter, a helpful personal AI agent. '
-      'Reply in the same language as the user (Bengali when they write Bengali).';
 
   String _titleFrom(String text) {
     final t = text.trim().replaceAll('\n', ' ');

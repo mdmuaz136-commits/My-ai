@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme/app_colors.dart';
+import '../../../domain/agent/permission_gate.dart' show AutonomyMode;
+import '../../../domain/chat/chat_controller.dart';
 import '../../../l10n/app_localizations.dart';
 import '../chat/chat_screen.dart';
 import '../drawer/app_drawer.dart';
@@ -9,12 +12,19 @@ import '../terminal/terminal_screen.dart';
 
 /// মূল হোম: বাম ড্রয়ার + উপরে Chat | Files | Terminal ট্যাব।
 /// কোনো বটম নেভিগেশন নেই — পুরো স্ক্রিন কাজের জায়গা।
-class HomeShell extends StatelessWidget {
+class HomeShell extends ConsumerWidget {
   const HomeShell({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context)!;
+    final autonomy =
+        ref.watch(chatControllerProvider).value?.autonomy ?? AutonomyMode.smart;
+    final autonomyLabel = switch (autonomy) {
+      AutonomyMode.askEverything => l.autonomyAskEverything,
+      AutonomyMode.smart => l.autonomySmart,
+      AutonomyMode.fullAuto => l.autonomyFullAuto,
+    };
     return DefaultTabController(
       length: 3,
       child: Scaffold(
@@ -29,18 +39,25 @@ class HomeShell extends StatelessWidget {
           ),
           title: const Text('Seek Hunter'),
           actions: [
-            // অটোনমি মোড চিপ — আসল কার্যকরী সুইচ হবে M4-এ (Permission Gate)।
+            // অটোনমি মোড চিপ — ট্যাপে Ask everything → Smart → Full auto।
             Padding(
               padding: const EdgeInsets.only(right: 12),
               child: Center(
-                child: Chip(
-                  avatar: const Icon(
-                    Icons.psychology_alt_outlined,
+                child: ActionChip(
+                  avatar: Icon(
+                    autonomy == AutonomyMode.fullAuto
+                        ? Icons.bolt
+                        : Icons.psychology_alt_outlined,
                     size: 16,
-                    color: AppColors.accentPurple,
+                    color: autonomy == AutonomyMode.fullAuto
+                        ? AppColors.danger
+                        : AppColors.accentPurple,
                   ),
-                  label: Text(l.autonomySmart),
+                  label: Text(autonomyLabel),
                   visualDensity: VisualDensity.compact,
+                  onPressed: () => ref
+                      .read(chatControllerProvider.notifier)
+                      .cycleAutonomy(),
                 ),
               ),
             ),
