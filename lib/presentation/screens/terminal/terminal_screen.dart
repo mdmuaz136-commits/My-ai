@@ -149,9 +149,7 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen> {
   }
 
   TerminalBackend _getBackend() {
-    if (_backend == null) {
-      _backend = _sandboxReady ? ProotBackend(_sandbox) : SystemShellBackend();
-    }
+    _backend ??= _sandboxReady ? ProotBackend(_sandbox) : SystemShellBackend();
     return _backend!;
   }
 

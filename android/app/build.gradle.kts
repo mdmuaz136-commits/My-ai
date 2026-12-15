@@ -36,9 +36,27 @@ android {
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // CI-তে (ঐচ্ছিক) SEEKHUNTER_KEYSTORE_* env vars দিলে সেটা দিয়ে
+            // সাইন হয় — না থাকলে debug signing (আগের আচরণ)। একই keystore
+            // ব্যবহার করলে নতুন APK পুরনোর উপরে সরাসরি ইনস্টল হয়।
+            val ksB64 = System.getenv("SEEKHUNTER_KEYSTORE_BASE64")
+            if (ksB64 != null && ksB64.isNotBlank()) {
+                val ksFile = File(projectDir, "seek-hunter-release.p12")
+                if (!ksFile.exists()) {
+                    java.io.FileOutputStream(ksFile).use {
+                        it.write(java.util.Base64.getDecoder().decode(ksB64))
+                    }
+                }
+                signingConfig = signingConfigs.create("seekHunter") {
+                    storeType = "PKCS12"
+                    storeFile = ksFile
+                    storePassword = System.getenv("SEEKHUNTER_KEYSTORE_PASSWORD")
+                    keyAlias = System.getenv("SEEKHUNTER_KEY_ALIAS")
+                    keyPassword = System.getenv("SEEKHUNTER_KEYSTORE_PASSWORD")
+                }
+            } else {
+                signingConfig = signingConfigs.getByName("debug")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

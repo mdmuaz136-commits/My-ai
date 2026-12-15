@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../core/truncation.dart';
 import '../models/models.dart';
 import '../providers/llm_client.dart';
 import '../tools/tool.dart';
@@ -215,13 +216,16 @@ class AgentLoop {
           final output = await tool
               .run(call.arguments, ToolContext(projectRoot: '.', askUser: null))
               .timeout(const Duration(minutes: 5));
+          // গ্লোবাল সেফটি-ক্যাপ: কোনো টুল বিশাল আউটপুট দিলে context
+          // ফুলে না যায় (প্রতি টুলের নিজস্ব truncation-এর উপরে ব্যাকস্টপ)।
+          final capped = smartTruncate(output, maxChars: 12000);
           messages.add(LlmMessage(
             role: 'tool',
             toolCallId: call.id,
             toolName: call.name,
-            content: output,
+            content: capped,
           ));
-          yield AgentToolResult(call, output, false);
+          yield AgentToolResult(call, capped, false);
         } catch (e) {
           messages.add(LlmMessage(
             role: 'tool',

@@ -44,6 +44,14 @@ jobs:
       - name: Install system sqlite3 (for tests)
         run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev
 
+      # একই debug keystore ধরে রাখা — না হলে প্রতি বিল্ডে নতুন random key
+      # তৈরি হয় এবং পুরনো APK-র উপরে নতুনটা ইনস্টল করা যায় না।
+      - name: Persist signing key across builds
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: seek-hunter-signing-key-v1
+
       - name: Prepare Android SDK for llama.cpp native build (NDK + CMake)
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
@@ -64,7 +72,23 @@ jobs:
         run: flutter test
 
       - name: Build APK
-        run: flutter build apk --release
+        env:
+          SEEKHUNTER_KEYSTORE_BASE64: ${{ secrets.SEEKHUNTER_KEYSTORE_BASE64 }}
+          SEEKHUNTER_KEYSTORE_PASSWORD: ${{ secrets.SEEKHUNTER_KEYSTORE_PASSWORD }}
+          SEEKHUNTER_KEY_ALIAS: ${{ secrets.SEEKHUNTER_KEY_ALIAS }}
+        # Maven/Gradle মাঝে মাঝে HTTP 429 (rate limit) দেয় — ৬০ সেকেন্ড
+        # অপেক্ষা করে সর্বোচ্চ ২ বার আবার চেষ্টা।
+        run: |
+          n=0
+          until flutter build apk --release; do
+            n=$((n+1))
+            if [ "$n" -ge 3 ]; then
+              echo "::error::Build failed after 3 attempts"
+              exit 1
+            fi
+            echo "::warning::Build attempt $n failed (transient network?). Retrying in 60s..."
+            sleep 60
+          done
 
       - name: Rename APK (Seek-Hunter-vX.Y.Z.apk)
         run: |

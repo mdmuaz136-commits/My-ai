@@ -114,7 +114,7 @@ class HtmlUnescapeBasic {
 
   String convert(String input) {
     var t = input;
-    final map = const {
+    const map = {
       '&amp;': '&',
       '&lt;': '<',
       '&gt;': '>',

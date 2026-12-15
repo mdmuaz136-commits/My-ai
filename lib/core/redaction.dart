@@ -24,9 +24,9 @@ String redactSecrets(String input, {List<String> secrets = const []}) {
     out = out.replaceAllMapped(p, (m) {
       final v = m.group(0)!;
       final prefix = v.contains(' ') && !v.contains('=')
-          ? v.split(' ').first + ' '
+          ? '${v.split(' ').first} '
           : '';
-      return '${prefix}█████';
+      return '$prefix█████';
     });
   }
   return out;

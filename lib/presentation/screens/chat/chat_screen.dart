@@ -510,6 +510,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         _speechReady = false;
       }
     }
+    if (!mounted) return;
     if (!_speechReady) {
       _snack(AppLocalizations.of(context)!.voiceNotAvailable);
       return;
@@ -518,6 +519,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         AppLocalizations.of(context)!.localeName.startsWith('bn');
     final localeId = isBn ? 'bn-BD' : 'en-US';
     final availableLocales = await _speech.locales();
+    if (!mounted) return;
     final hasLocale =
         availableLocales.any((x) => x.localeId.startsWith(isBn ? 'bn' : 'en'));
     setState(() {

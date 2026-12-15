@@ -167,10 +167,15 @@ class _ModelModePill extends ConsumerWidget {
             ? AppColors.danger
             : cs.primary,
       ),
-      label: Text(
-        '$modelLabel • $autonomyLabel',
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(fontSize: 12, color: cs.onSurface),
+      label: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 170),
+        child: Text(
+          '$modelLabel • $autonomyLabel',
+          overflow: TextOverflow.ellipsis,
+          maxLines: 1,
+          softWrap: false,
+          style: TextStyle(fontSize: 12, color: cs.onSurface),
+        ),
       ),
       onPressed: () => _openPickerSheet(context, ref),
     );

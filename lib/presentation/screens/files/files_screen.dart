@@ -79,7 +79,7 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                 ListTile(
                   dense: true,
                   leading: const Icon(Icons.folder_open),
-                  title: Text('$_relative'),
+                  title: Text(_relative),
                 ),
                 if (_relative != '.')
                   ListTile(
@@ -231,11 +231,13 @@ class _FileEditorPageState extends State<_FileEditorPage> {
           IconButton(
             icon: const Icon(Icons.save_outlined),
             onPressed: () async {
+              final messenger = ScaffoldMessenger.of(context);
+              final nav = Navigator.of(context);
               await widget.onSave(_ctrl.text);
               if (!mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
+              messenger.showSnackBar(
                   const SnackBar(content: Text('Saved ✓')));
-              Navigator.pop(context);
+              nav.pop();
             },
           ),
         ],

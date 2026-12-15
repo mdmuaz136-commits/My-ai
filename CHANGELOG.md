@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.4.2+6 — 5-Pass Audit: UI overflow fix, agent output cap, signing & CI resilience
+
+### Fixed (Pass 1 — analysis)
+- `BuildContext` used across async gaps without mounted guards in the voice flow (`chat_screen.dart`) and file editor (`files_screen.dart`) — potential crashes after async operations
+- Removed unused `dart:ui` import, dead string interpolations, and minor lint issues across 6 files (68 → 58 infos; the rest are framework deprecation notices from the pinned Flutter fork)
+
+### Fixed (Pass 3 — UI)
+- Model • Autonomy pill in the top bar could overflow/clip on 360px screens with long model IDs (e.g. OpenRouter's `meta-llama/llama-3.3-70b-instruct`) — now width-capped with ellipsis
+
+### Fixed (Pass 4 — agent loop)
+- Global 12k-char cap on tool outputs in the agent loop — a tool returning a huge result (big file read, large web fetch) could blow up the model context; per-tool truncation remains, this is the backstop
+
+### Fixed (Pass 5 — signing & CI)
+- **APK signing is now persistent across releases**: each CI run previously generated a fresh random debug keystore, so a new APK could never install over the previous release without uninstalling (data loss). The signing key is now cached across builds (`actions/cache`), and `build.gradle.kts` supports optional `SEEKHUNTER_KEYSTORE_*` secrets for a permanent release key (PKCS12)
+- **Build step retries up to 3 times** (60s apart) on transient Maven/Gradle network errors like the HTTP 429 that failed the previous CI run
+
 ## 0.4.1+5 — Fix "Instance of 'ResponseBody'" errors + /models-first connection test
 
 ### Fixed
