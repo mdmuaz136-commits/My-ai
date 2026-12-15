@@ -87,5 +87,9 @@
   "msgCopy": "Copy",
   "msgRegenerate": "Regenerate",
   "msgCopied": "Copied to clipboard.",
+  "settingsSoulSub": "Edit the agent's personality and rules (advanced)",
+  "settingsSoulHint": "Leave empty to use the built-in SOUL prompt",
+  "commonCancel": "Cancel",
+  "commonSave": "Save",
   "errorGeneric": "Something went wrong. Please try again."
 }

@@ -581,6 +581,30 @@ abstract class AppLocalizations {
   /// **'Copied to clipboard.'**
   String get msgCopied;
 
+  /// No description provided for @settingsSoulSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit the agent\'s personality and rules (advanced)'**
+  String get settingsSoulSub;
+
+  /// No description provided for @settingsSoulHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave empty to use the built-in SOUL prompt'**
+  String get settingsSoulHint;
+
+  /// No description provided for @commonCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get commonCancel;
+
+  /// No description provided for @commonSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get commonSave;
+
   /// No description provided for @errorGeneric.
   ///
   /// In en, this message translates to:

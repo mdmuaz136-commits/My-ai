@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../../core/constants.dart';
 import '../../../core/settings/settings_controller.dart';
+import '../../../data/db/database.dart';
 import '../../../data/secure/secure_storage.dart';
 import '../providers/providers_screen.dart';
 import '../../widgets/seek_hunter_logo.dart';
@@ -76,8 +78,8 @@ class SettingsScreen extends ConsumerWidget {
                 ),
                 ListTile(
                   title: Text('SOUL / system prompt'),
-                  subtitle: Text(l.comingSoon(4)),
-                  onTap: () {},
+                  subtitle: Text(l.settingsSoulSub),
+                  onTap: () => _editSoulPrompt(context, ref),
                 ),
                 ListTile(
                   // গোপন তথ্য নিশ্চিত করার সহজ টেস্ট: কোনো কী সেভ আছে কি না।
@@ -92,6 +94,44 @@ class SettingsScreen extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  /// M10: Advanced — SOUL প্রম্পট সম্পাদনা (Settings টেবিলে সেভ)।
+  Future<void> _editSoulPrompt(BuildContext context, WidgetRef ref) async {
+    final db = ref.read(appDatabaseProvider);
+    final current =
+        await db.getSetting(AppConstants.settingSoulPrompt) ?? '';
+    final ctrl = TextEditingController(text: current);
+    if (!context.mounted) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dCtx) => AlertDialog(
+        title: const Text('SOUL / system prompt'),
+        content: SizedBox(
+          width: 480,
+          child: TextField(
+            controller: ctrl,
+            maxLines: 14,
+            decoration: InputDecoration(
+              hintText: AppLocalizations.of(dCtx)!.settingsSoulHint,
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dCtx, false),
+            child: Text(AppLocalizations.of(dCtx)!.commonCancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dCtx, true),
+            child: Text(AppLocalizations.of(dCtx)!.commonSave),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      await db.setSetting(AppConstants.settingSoulPrompt, ctrl.text.trim());
+    }
   }
 
   Future<void> _testSecureStorage(

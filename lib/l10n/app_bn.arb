@@ -87,5 +87,9 @@
   "msgCopy": "কপি",
   "msgRegenerate": "আবার তৈরি করো",
   "msgCopied": "ক্লিপবোর্ডে কপি হয়েছে।",
+  "settingsSoulSub": "এজেন্টের ব্যক্তিত্ব ও নিয়ম সম্পাদনা (অ্যাডভান্সড)",
+  "settingsSoulHint": "খালি রাখলে বিল্ট-ইন SOUL প্রম্পট চলবে",
+  "commonCancel": "বাতিল",
+  "commonSave": "সেভ",
   "errorGeneric": "কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।"
 }

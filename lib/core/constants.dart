@@ -7,6 +7,8 @@ class AppConstants {
   static const String settingTheme = 'theme'; // 'dark' | 'light' | 'system'
   static const String settingOnboarded = 'onboarded'; // 'true' | 'false'
   static const String settingAppLock = 'app_lock'; // 'true' | 'false'
+  static const String settingSoulPrompt = 'soul_prompt'; // M10: editable SOUL
+  static const String settingDefaultModel = 'default_model'; // M3 fallback
 
   /// Secure storage-তে API কী-গুলো এই prefix দিয়ে সেভ হবে (M2 থেকে ব্যবহৃত)।
   static const String secureKeyPrefix = 'sh_';

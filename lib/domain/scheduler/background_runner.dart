@@ -2,11 +2,13 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:workmanager/workmanager.dart';
 
+import '../../core/constants.dart';
 import '../../data/db/database.dart';
 import '../../data/secure/secure_storage.dart';
 import '../agent/agent_loop.dart';
 import '../agent/permission_gate.dart';
 import '../agent/prompt_assembler.dart';
+import '../agent/soul.dart';
 import '../memory/memory_manager.dart';
 import '../../data/providers/provider_repository.dart';
 import '../providers/llm_client.dart';
@@ -119,9 +121,12 @@ Future<String> _runSingleTask({
   registerFileTools(registry);
 
   final memory = MemoryManager();
+  final savedSoul = await db.getSetting(AppConstants.settingSoulPrompt);
   final assembled = assemblePrompt(
     now: DateTime.now(),
     deviceContext: 'Seek Hunter scheduled background run (max autonomy: Smart)',
+    soulPrompt:
+        (savedSoul == null || savedSoul.trim().isEmpty) ? defaultSoulPrompt : savedSoul,
     tools: registry.specs(),
     memoryNotes: await memory.retrieve(prompt),
     matchedSkills: await SkillLoader().matchToTask(prompt),

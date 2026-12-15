@@ -266,5 +266,18 @@ class AppLocalizationsBn extends AppLocalizations {
   String get msgCopied => 'ক্লিপবোর্ডে কপি হয়েছে।';
 
   @override
+  String get settingsSoulSub =>
+      'এজেন্টের ব্যক্তিত্ব ও নিয়ম সম্পাদনা (অ্যাডভান্সড)';
+
+  @override
+  String get settingsSoulHint => 'খালি রাখলে বিল্ট-ইন SOUL প্রম্পট চলবে';
+
+  @override
+  String get commonCancel => 'বাতিল';
+
+  @override
+  String get commonSave => 'সেভ';
+
+  @override
   String get errorGeneric => 'কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।';
 }

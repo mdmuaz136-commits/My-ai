@@ -267,5 +267,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get msgCopied => 'Copied to clipboard.';
 
   @override
+  String get settingsSoulSub =>
+      'Edit the agent\'s personality and rules (advanced)';
+
+  @override
+  String get settingsSoulHint => 'Leave empty to use the built-in SOUL prompt';
+
+  @override
+  String get commonCancel => 'Cancel';
+
+  @override
+  String get commonSave => 'Save';
+
+  @override
   String get errorGeneric => 'Something went wrong. Please try again.';
 }

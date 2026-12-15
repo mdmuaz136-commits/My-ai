@@ -14,3 +14,22 @@
 - Settings screen with collapsed Advanced section
 - GitHub Actions workflow building a release APK on every push to `main`
 - Unit tests for the database and app boot flow
+
+## 0.2.0+2 — M2–M10 Complete
+
+### Added
+- M2: multi-provider streaming (OpenAI-compatible + Gemini), model fetch, connection test
+- M3: streaming chat UI with plan card and tool chips, copy/regenerate actions, text-file attachments, provider fallback with exponential backoff, context auto-summarization
+- M4: Hermes agent loop (Plan→Act→Observe→Verify), SOUL prompt, permission gate with deny-list, 3-level autonomy
+- M5: real Files editor, Terminal tab (system shell), git tool with PAT injection and output redaction, GitHub REST tool
+- M6: markdown memory with keyword retrieval, SKILL.md skill loader (3 starter skills), Streamable HTTP MCP client, distillation tags
+- M7: phone automation via AccessibilityService + NotificationListener (tap/swipe/type/read screen/notifications, app open, alarm, calendar, SMS, call — all ask-permission)
+- M8: task scheduler (once/daily/weekly/custom) with WorkManager headless runs, local notifications, schedule_task tool, Tasks screen
+- M9: on-device model manager (GGUF download with progress, pause/Range-resume, delete) + honest engine placeholder
+- M10: secret redaction util, smart head+tail truncation, friendly bn/en error messages, editable SOUL prompt in Advanced settings
+
+### Limitations (honest)
+- On-device inference requires a native llama.cpp plugin (not bundled)
+- Image/PDF attachment contents are not parsed (text files only)
+- Voice input is a placeholder
+- Terminal uses the limited Android /system/bin/sh

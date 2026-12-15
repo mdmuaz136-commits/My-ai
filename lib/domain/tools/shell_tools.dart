@@ -1,3 +1,5 @@
+import '../../core/redaction.dart';
+import '../../core/truncation.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -56,11 +58,8 @@ class TerminalRunTool extends AgentTool {
     });
     await subscription.cancel();
 
-    var text = out.toString();
-    if (text.length > 6000) {
-      text = '${text.substring(0, 3000)}\n…[middle truncated]…\n'
-          '${text.substring(text.length - 2000)}';
-    }
+    var text = smartTruncate(out.toString(), maxChars: 6000);
+    text = redactSecrets(text);
     return '$text(exit $code)';
   }
 
@@ -135,8 +134,9 @@ class GitTool extends AgentTool {
     final code = await process.exitCode;
 
     var text = out.toString();
-    // নিরাপত্তা: PAT কোনোভাবে আউটপুটে লেগে থাকলে মুছে দেওয়া।
-    if (pat != null) text = text.replaceAll(pat, '***REDACTED***');
+    // নিরাপত্তা: PAT সহ যেকোনো সিক্রেট আউটপুট থেকে মুছে দেওয়া।
+    text = redactSecrets(text, secrets: [if (pat != null) pat]);
+    text = smartTruncate(text, maxChars: 6000);
     return '$text(exit $code)';
   }
 

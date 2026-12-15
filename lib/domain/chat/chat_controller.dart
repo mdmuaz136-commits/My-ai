@@ -5,6 +5,8 @@ import 'package:drift/drift.dart' show OrderingTerm, Value;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/constants.dart';
+import '../../core/error_messages.dart';
 import '../../data/db/database.dart';
 import '../../data/providers/provider_repository.dart';
 import '../../data/secure/secure_storage.dart';
@@ -17,6 +19,7 @@ import '../tools/web_tools.dart';
 import '../agent/agent_loop.dart';
 import '../agent/permission_gate.dart';
 import '../agent/prompt_assembler.dart';
+import '../agent/soul.dart';
 import '../memory/memory_manager.dart';
 import '../skills/skill_loader.dart';
 import '../tools/memory_tools.dart';
@@ -223,6 +226,7 @@ class ChatController extends AsyncNotifier<ChatState> {
       final prompt = assemblePrompt(
         now: DateTime.now(),
         deviceContext: 'Seek Hunter v0.1 on Android (M-build)',
+        soulPrompt: await _soulPrompt(),
         tools: registry.specs(),
         memoryNotes: await memory.retrieve(text),
         matchedSkills: await skills.matchToTask(text),
@@ -303,7 +307,7 @@ class ChatController extends AsyncNotifier<ChatState> {
       }
 
       if (lastError != null && buffer.isEmpty) {
-        _finish('⚠️ $lastError', usage: usage);
+        _finish(await _friendly(lastError), usage: usage);
         return;
       }
       final rawFinal = buffer.toString().isEmpty ? '(done)' : buffer.toString();
@@ -317,8 +321,27 @@ class ChatController extends AsyncNotifier<ChatState> {
           chatId: chatId, role: 'assistant', content: finalText);
       _finish(finalText, usage: usage);
     } catch (e) {
-      _finish('⚠️ $e');
+      _finish(await _friendly(e.toString()));
     }
+  }
+
+  /// M10: Advanced settings-এ সম্পাদনাযোগ্য SOUL প্রম্পট।
+  Future<String> _soulPrompt() async {
+    final saved =
+        await ref.read(appDatabaseProvider).getSetting(AppConstants.settingSoulPrompt);
+    return (saved == null || saved.trim().isEmpty) ? defaultSoulPrompt : saved;
+  }
+
+  /// M10: কাঁচা এররকে সহজ bn/en বার্তায় রূপান্তর।
+  Future<String> _friendly(String raw) async {
+    final lang = await ref
+            .read(appDatabaseProvider)
+            .getSetting(AppConstants.settingLanguage) ??
+        'system';
+    final effective = (lang == 'system' && Platform.localeName.startsWith('bn'))
+        ? 'bn'
+        : (lang == 'system' ? 'en' : lang);
+    return '⚠️ ${friendlyErrorMessage(raw, language: effective)}';
   }
 
   /// নির্বাচিত মডেল আগে, তারপর বাকি কনফিগ করা প্রোভাইডাররা — fallback ক্রম।
