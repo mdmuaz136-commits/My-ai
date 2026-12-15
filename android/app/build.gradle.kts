@@ -53,6 +53,12 @@ kotlin {
     }
 }
 
+// targetSdk 28 ইচ্ছাকৃত — side-loaded APK-তে proot sandbox-এর W^X exec
+// policy-র জন্য (Play Store-এ ছাড়া হবে না, তাই Play-র target-API lint নয়)।
+lint {
+    disable += "ExpiredTargetSdkVersion"
+}
+
 flutter {
     source = "../.."
 }
