@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/db/database.dart';
 import '../../data/providers/provider_repository.dart';
+import '../../data/secure/secure_storage.dart';
 import '../models/models.dart';
 import '../tools/ask_user_tool.dart';
 import '../tools/file_tools.dart';
@@ -13,6 +14,9 @@ import '../tools/web_tools.dart';
 import '../agent/agent_loop.dart';
 import '../agent/permission_gate.dart';
 import '../agent/prompt_assembler.dart';
+import '../projects/project_repository.dart';
+import '../tools/github_tool.dart';
+import '../tools/shell_tools.dart';
 
 /// চ্যাটে দেখানো এক মেসেজ (বাবল-ছাড়া)।
 class ChatMessageView {
@@ -304,10 +308,16 @@ class ChatController extends AsyncNotifier<ChatState> {
     final registry = ToolRegistry()
       ..register(AskUserTool())
       ..register(WebSearchTool())
-      ..register(WebFetchTool());
+      ..register(WebFetchTool())
+      ..register(TerminalRunTool())
+      ..register(GitTool(patProvider: _githubPat))
+      ..register(GithubTool(patProvider: _githubPat));
     registerFileTools(registry);
     return registry;
   }
+
+  Future<String?> _githubPat() =>
+      ref.read(secureStoreProvider).readSecret('github_pat');
 
   Future<bool> _requestApproval(ApprovalRequest request) async {
     _approvalCompleter = Completer<bool>();
