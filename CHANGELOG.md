@@ -3,6 +3,7 @@
 ## 0.4.1+5 — Fix "Instance of 'ResponseBody'" errors + /models-first connection test
 
 ### Fixed
+- **CI build failure**: `record 5.2.1` pins `record_linux 0.7.2`, which no longer compiles against `record_platform_interface 1.6.0` (`hasPermission` signature change) — pinned `record_linux: 1.3.1` via `dependency_overrides` (same platform interface, fixed implementation)
 - **"connection failed: Instance of 'ResponseBody'"** — when a streaming request fails with `ResponseType.stream`, `e.response.data` is a `ResponseBody` object whose `toString()` is useless; all three clients (Gemini, OpenAI-compatible, Anthropic) now read the real stream text (`utf8.decoder.bind(body.stream).join()`), parse the provider's actual JSON error message (Gemini `error.message`, OpenAI `error.message`, Anthropic `error.message`), and show it instead
 - New shared helper `lib/data/providers/dio_error.dart` (`describeDioError`) with unit tests covering stream bodies, JSON maps, plain-text bodies, and non-HTTP failures
 
