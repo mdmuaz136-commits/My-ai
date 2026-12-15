@@ -9,6 +9,7 @@ import '../l10n/app_localizations.dart';
 import 'theme/app_theme.dart';
 import '../presentation/screens/gate/gate_screen.dart';
 import '../presentation/screens/library/library_screen.dart';
+import '../presentation/screens/providers/providers_screen.dart';
 import '../presentation/screens/settings/settings_screen.dart';
 import '../presentation/screens/tasks/tasks_screen.dart';
 
@@ -42,6 +43,7 @@ class SeekHunterApp extends ConsumerWidget {
         SettingsScreen.routeName: (_) => const SettingsScreen(),
         TasksScreen.routeName: (_) => const TasksScreen(),
         LibraryScreen.routeName: (_) => const LibraryScreen(),
+        ProvidersScreen.routeName: (_) => const ProvidersScreen(),
       },
     );
   }

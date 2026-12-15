@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../core/settings/settings_controller.dart';
 import '../../../data/secure/secure_storage.dart';
+import '../providers/providers_screen.dart';
 import '../../widgets/seek_hunter_logo.dart';
 
 /// সেটিংস: মূল অপশন এক স্ক্রিনে, বিরলগুলো "Advanced"-এ (কোলাপ্সড)।
@@ -50,8 +51,9 @@ class SettingsScreen extends ConsumerWidget {
           ListTile(
             leading: const Icon(Icons.cloud_outlined),
             title: Text(l.settingsProviders),
-            subtitle: Text(l.comingSoon(2)),
-            onTap: () {},
+            subtitle: const Text('Add Gemini, Mistral, DeepSeek, Groq, custom…'),
+            onTap: () =>
+                Navigator.pushNamed(context, ProvidersScreen.routeName),
           ),
           ListTile(
             leading: const Icon(Icons.backup_outlined),

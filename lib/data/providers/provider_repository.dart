@@ -1,0 +1,186 @@
+import 'package:dio/dio.dart';
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/logger.dart';
+import '../../data/db/database.dart';
+import '../../data/secure/secure_storage.dart';
+import '../../domain/models/models.dart';
+import '../../domain/providers/llm_client.dart';
+import 'gemini_client.dart';
+import 'openai_compat_client.dart';
+
+/// ডেটাবেজের একটি প্রোভাইডার রেকর্ড + তার মডেলের মেটাডেটা একসাথে।
+class ProviderWithKey {
+  const ProviderWithKey({
+    required this.row,
+    required this.apiKey,
+    this.models = const [],
+  });
+
+  final ProviderConfig row;
+  final String apiKey;
+  final List<ModelInfo> models;
+
+  String get name => row.name;
+  String get apiFormat => normalizeApiFormat(row.apiFormat);
+}
+
+/// মডেলের মেটা তথ্য (DB-তে না রেখে রানটাইমে ধরা হয়; পরে টেবিলে বাড়ানো যাবে)।
+class ModelInfo {
+  const ModelInfo({
+    required this.modelId,
+    required this.displayName,
+    this.supportsTools = true,
+    this.priceInPer1M,
+    this.priceOutPer1M,
+  });
+
+  final String modelId;
+  final String displayName;
+  final bool supportsTools;
+  final double? priceInPer1M;
+  final double? priceOutPer1M;
+}
+
+/// প্রোভাইডার ও কী-এর ম্যানেজার (সংক্ষিপ্ত M2 বাস্তবায়ন)।
+class ProviderRepository {
+  ProviderRepository(this._db, this._secure);
+
+  final AppDatabase _db;
+  final SecureStore _secure;
+
+  Future<int> addProvider({
+    required String name,
+    required String baseUrl,
+    required String apiKey,
+    String apiFormat = 'openai',
+  }) async {
+    final id = await _db
+        .into(_db.providerConfigs)
+        .insert(ProviderConfigsCompanion.insert(
+          name: name,
+          baseUrl: baseUrl,
+          apiFormat: Value(normalizeApiFormat(apiFormat)),
+        ));
+    await _secure.writeSecret('provider_$id', apiKey);
+    return id;
+  }
+
+  Future<void> deleteProvider(int id) async {
+    await (_db.delete(_db.providerConfigs)..where((p) => p.id.equals(id))).go();
+    await _secure.deleteSecret('provider_$id');
+  }
+
+  Future<List<ProviderConfig>> listProviders() =>
+      _db.select(_db.providerConfigs).get();
+
+  Future<ProviderWithKey?> loadProvider(int id) async {
+    final row = await (_db.select(_db.providerConfigs)
+          ..where((p) => p.id.equals(id)))
+        .getSingleOrNull();
+    if (row == null) return null;
+    final key = await _secure.readSecret('provider_$id');
+    if (key == null) return null;
+    return ProviderWithKey(row: row, apiKey: key);
+  }
+
+  /// মডেল তালিকা আনে (/models বা Gemini models)।
+  Future<List<ModelInfo>> fetchModels(ProviderConfig row, String apiKey) async {
+    final dio = Dio(BaseOptions(
+      connectTimeout: const Duration(seconds: 15),
+      receiveTimeout: const Duration(seconds: 15),
+    ));
+    final format = normalizeApiFormat(row.apiFormat);
+    try {
+      if (format == 'gemini') {
+        final res = await dio.get(
+          'https://generativelanguage.googleapis.com/v1beta/models',
+          queryParameters: {'key': apiKey},
+        );
+        final items = res.data['models'] as List? ?? [];
+        return [
+          for (final m in items)
+            if (m is Map<String, dynamic>)
+              ModelInfo(
+                modelId: (m['name'] as String).split('/').last,
+                displayName: m['displayName'] as String? ?? m['name'] as String,
+                supportsTools: (m['supportedGenerationMethods'] as List? ?? [])
+                    .contains('generateContent'),
+              ),
+        ];
+      }
+
+      var base = row.baseUrl.trim();
+      if (base.endsWith('/')) base = base.substring(0, base.length - 1);
+      if (!base.endsWith('/v1')) base = '$base/v1';
+      final res = await dio.get('$base/models',
+          options: Options(headers: {'Authorization': 'Bearer $apiKey'}));
+      final items = res.data['data'] as List? ?? [];
+      return [
+        for (final m in items)
+          if (m is Map<String, dynamic>)
+            ModelInfo(
+              modelId: m['id'] as String,
+              displayName: m['id'] as String,
+            ),
+      ];
+    } on DioException catch (e) {
+      throw Exception('Could not fetch models: '
+          '${e.response?.statusCode ?? ''} ${e.message}');
+    }
+  }
+
+  /// ছোট একটা কল দিয়ে সংযোগ পরীক্ষা — সফল হলে null, ব্যর্থ হলে ত্রুটি-বার্তা।
+  Future<String?> testConnection(
+      ProviderConfig row, String apiKey, String modelId) async {
+    try {
+      final client = clientFor(
+        apiFormat: normalizeApiFormat(row.apiFormat),
+        baseUrl: row.baseUrl,
+        apiKey: apiKey,
+        modelId: modelId,
+      );
+      final events = await client
+          .streamChat(messages: const [
+        LlmMessage(role: 'user', content: 'ping'),
+      ])
+          .toList();
+      for (final e in events) {
+        if (e is ErrorEvent) return e.message;
+      }
+      return null;
+    } catch (e) {
+      AppLog.e('test-connection', e);
+      return e.toString();
+    }
+  }
+
+  /// ফরম্যাট অনুযায়ী সঠিক LlmClient তৈরি।
+  static LlmClient clientFor({
+    required String apiFormat,
+    required String baseUrl,
+    required String apiKey,
+    required String modelId,
+  }) {
+    switch (apiFormat) {
+      case 'gemini':
+        return GeminiClient(
+            baseUrl: baseUrl, apiKey: apiKey, modelId: modelId);
+      default:
+        return OpenAiCompatClient(
+            baseUrl: baseUrl, apiKey: apiKey, modelId: modelId);
+    }
+  }
+}
+
+final providerRepositoryProvider = Provider<ProviderRepository>((ref) {
+  return ProviderRepository(
+      ref.watch(appDatabaseProvider), ref.watch(secureStoreProvider));
+});
+
+/// সব প্রোভাইডারের তালিকা (UI রিফ্রেশের জন্য)।
+final providerListProvider = FutureProvider<List<ProviderConfig>>((ref) {
+  final repo = ref.watch(providerRepositoryProvider);
+  return repo.listProviders();
+});
