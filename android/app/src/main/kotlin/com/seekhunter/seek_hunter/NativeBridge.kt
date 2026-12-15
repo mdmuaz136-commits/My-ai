@@ -140,7 +140,7 @@ object NativeBridge {
     /** Upgrade 2: PDF থেকে পেজ-বাই-পেজ টেক্সট (pdfbox-android)। */
     private fun extractPdfText(path: String, maxChars: Int): String {
         return try {
-            com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(ctx)
+            com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(SeekHunterApp.instance)
             val doc = com.tom_roush.pdfbox.pdmodel.PDDocument.load(java.io.File(path))
             try {
                 val stripper = com.tom_roush.pdfbox.text.PDFTextStripper()
