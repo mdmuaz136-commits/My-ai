@@ -51,7 +51,7 @@ Future<void> initBackgroundRunner() async {
       _uniqueName,
       seekScheduledTaskKey,
       frequency: const Duration(minutes: 15),
-      existingWorkPolicy: ExistingWorkPolicy.keep,
+      existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
     );
   } catch (_) {
     // WorkManager নিবন্ধন ব্যর্থ (যেমন OEM ব্যাটারি দমন) — ইন-অ্যাপ রান এখনো কাজ করবে।

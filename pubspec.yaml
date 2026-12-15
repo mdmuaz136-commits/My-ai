@@ -33,7 +33,7 @@ dependencies:
   file_picker: ^8.1.2
 
   # M8: scheduled/background task runs + local notifications
-  workmanager: ^0.5.2
+  workmanager: ^0.10.10
   flutter_local_notifications: ^17.2.3
 
 dev_dependencies:
