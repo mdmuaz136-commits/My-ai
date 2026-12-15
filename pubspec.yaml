@@ -30,7 +30,7 @@ dependencies:
   dio: ^5.7.0
 
   # M3: file attachments
-  file_picker: ^8.1.2
+  file_picker: ^10.3.3
 
   # M8: scheduled/background task runs + local notifications
   workmanager: ^0.10.10
