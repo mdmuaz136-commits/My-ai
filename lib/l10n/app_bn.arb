@@ -22,7 +22,9 @@
   "comingSoon": "M{milestone}-এ আসছে",
   "@comingSoon": {
     "placeholders": {
-      "milestone": { "type": "int" }
+      "milestone": {
+        "type": "int"
+      }
     }
   },
   "attachTooltip": "ছবি, ফাইল বা PDF জুড়ুন",
@@ -61,7 +63,6 @@
   "libraryMemory": "মেমরি",
   "libraryMcp": "MCP সার্ভার",
   "tasksEmpty": "এখনো কোনো শিডিউল টাস্ক নেই।",
-  "tasksEmpty": "এখনো কোনো শিডিউল টাস্ক নেই।",
   "tasksNewTitle": "নতুন শিডিউল টাস্ক",
   "tasksTitleField": "শিরোনাম",
   "tasksPromptField": "প্রম্পট (এজেন্ট কী করবে)",
@@ -73,7 +74,7 @@
   "tasksDelete": "মুছে ফেলো",
   "onDeviceTitle": "অন-ডিভাইস মডেল",
   "onDeviceStorage": "নামানো মডেলগুলো স্টোরেজে {bytes} জায়গা নিয়েছে।",
-  "onDeviceEngineNote": "সৎ নোট: এই বিল্ড GGUF মডেল নামিয়ে জমা রাখতে পারে। চালানোর জন্য নেটিভ llama.cpp প্লাগইন লাগবে — এখনো বান্ডেল করা নেই, তাই Try বোতাম সেটাই জানাবে।",
+  "onDeviceEngineNote": "সত্যিকারের অন-ডিভাইস ইনফারেন্স: লোড করা .gguf মডেল llama.cpp দিয়ে সম্পূর্ণ অফলাইনে RAM-এ চলে এবং Chat-এ টোকেন স্ট্রিম হয়। বড় মডেল লোডে ফ্রি RAM লাগবে (মডেল সাইজের প্রায় ১.৫ গুণ)।",
   "onDeviceUrlField": "মডেল ফাইলের URL (.gguf)",
   "onDeviceNameField": "ফাইলের নাম (ঐচ্ছিক)",
   "onDeviceDownload": "ডাউনলোড",
@@ -93,5 +94,15 @@
   "commonSave": "সেভ",
   "voiceNotAvailable": "এই ডিভাইসে ভয়েস ইনপুট চলছে না।",
   "pdfExtractFailed": "PDF পড়া গেল না।",
-  "errorGeneric": "কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।"
+  "errorGeneric": "কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।",
+  "onDeviceLoaded": "লোড হয়েছে: {name} — এখন Chat-এ ব্যবহৃত হবে",
+  "@onDeviceLoaded": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "onDeviceUnload": "RAM থেকে আনলোড",
+  "onDeviceActive": "চালু"
 }

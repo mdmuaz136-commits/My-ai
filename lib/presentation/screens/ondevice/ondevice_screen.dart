@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme/app_colors.dart';
+import '../../../core/constants.dart';
+import '../../../data/db/database.dart';
 import '../../../domain/ondevice/engine.dart';
 import '../../../domain/ondevice/model_downloader.dart';
 import '../../../l10n/app_localizations.dart';
@@ -24,6 +26,7 @@ class _OnDeviceScreenState extends ConsumerState<OnDeviceScreen> {
   List<FileSystemEntity> _files = const [];
   int _usedBytes = 0;
   bool _busy = false;
+  String? _activeModel;
 
   @override
   void initState() {
@@ -35,10 +38,12 @@ class _OnDeviceScreenState extends ConsumerState<OnDeviceScreen> {
     final dl = ref.read(modelDownloaderProvider);
     final files = await dl.listDownloaded();
     final used = await dl.usedBytes();
+    final active = onDeviceEngine.loadedModelPath;
     if (mounted) {
       setState(() {
         _files = files;
         _usedBytes = used;
+        _activeModel = active;
       });
     }
   }
@@ -74,9 +79,19 @@ class _OnDeviceScreenState extends ConsumerState<OnDeviceScreen> {
   }
 
   Future<void> _tryLoad(String path) async {
-    final engine = OnDeviceEnginePlaceholder();
+    final l = AppLocalizations.of(context)!;
+    setState(() => _busy = true);
     try {
-      await engine.load(path);
+      await onDeviceEngine.load(path);
+      await ref
+          .read(appDatabaseProvider)
+          .setSetting(AppConstants.settingOnDeviceModel, path);
+      if (mounted) {
+        setState(() => _activeModel = path);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(l.onDeviceLoaded(path.split('/').last)),
+        ));
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -84,6 +99,15 @@ class _OnDeviceScreenState extends ConsumerState<OnDeviceScreen> {
         );
       }
     }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _unload() async {
+    await onDeviceEngine.unload();
+    await ref
+        .read(appDatabaseProvider)
+        .setSetting(AppConstants.settingOnDeviceModel, '');
+    if (mounted) setState(() => _activeModel = null);
   }
 
   @override
@@ -108,6 +132,24 @@ class _OnDeviceScreenState extends ConsumerState<OnDeviceScreen> {
                 ),
           ),
           const SizedBox(height: 16),
+          if (_activeModel != null)
+            Card(
+              color: AppColors.darkSurfaceHigh,
+              child: ListTile(
+                leading: const Icon(Icons.check_circle,
+                    color: AppColors.accentGreen),
+                title: Text(l.onDeviceActive),
+                subtitle: Text(
+                  l.onDeviceLoaded(_activeModel!.split('/').last),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                trailing: TextButton(
+                  onPressed: _unload,
+                  child: Text(l.onDeviceUnload),
+                ),
+              ),
+            ),
           TextField(
             controller: _urlCtrl,
             decoration: InputDecoration(
@@ -184,7 +226,8 @@ class _OnDeviceScreenState extends ConsumerState<OnDeviceScreen> {
                     IconButton(
                       tooltip: l.onDeviceTryLoad,
                       icon: const Icon(Icons.play_circle_outline),
-                      onPressed: () => _tryLoad(f.path),
+                      onPressed:
+                          _busy ? null : () => _tryLoad(f.path),
                     ),
                     IconButton(
                       tooltip: l.onDeviceDelete,

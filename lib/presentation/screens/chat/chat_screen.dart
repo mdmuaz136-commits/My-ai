@@ -11,6 +11,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../../domain/agent/agent_loop.dart' show ApprovalRequest;
 import '../../../domain/chat/chat_controller.dart';
 import '../../../domain/models/models.dart';
+import '../../../domain/skills/skill_loader.dart';
 import '../../../data/providers/provider_repository.dart';
 
 /// আসল চ্যাট স্ক্রিন: বাবল-ছাড়া স্ট্রিমিং, প্ল্যান কার্ড, টুল চিপ,
@@ -29,6 +30,31 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   final _controller = TextEditingController();
   final _scroll = ScrollController();
+
+  List<SkillInfo> _slashCommands = const [];
+  bool _showSlash = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(() => _updateSlash(_controller.text));
+    SkillLoader().slashCommands().then((cmds) {
+      if (mounted) setState(() => _slashCommands = cmds);
+    });
+  }
+
+  /// Upgrade 5: `/` দিয়ে শুরু হলে command/skill autocomplete।
+  void _updateSlash(String text) {
+    final active = text.startsWith('/') && !text.contains('\n');
+    if (active != _showSlash) setState(() => _showSlash = active);
+  }
+
+  void _applySlash(SkillInfo s) {
+    _controller.text = '/${s.slug} ';
+    _controller.selection = TextSelection.fromPosition(
+        TextPosition(offset: _controller.text.length));
+    setState(() => _showSlash = false);
+  }
 
   @override
   void dispose() {
@@ -233,6 +259,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           children: [
             if (chat.pendingAttachments.isNotEmpty)
               _AttachmentChips(chat: chat),
+            if (_showSlash) _SlashSuggestions(
+              commands: _slashCommands,
+              query: _controller.text,
+              onSelect: _applySlash,
+            ),
             Row(
               children: [
             IconButton(
@@ -351,6 +382,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         .isNotEmpty ??
         false;
     if (text.trim().isEmpty && !hasAttachments) return;
+    if (_showSlash) setState(() => _showSlash = false);
     _controller.clear();
     ref.read(chatControllerProvider.notifier).send(text);
   }
@@ -680,6 +712,67 @@ class _AttachmentChips extends ConsumerWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// Upgrade 5: `/command` autocomplete — Claude Code স্টাইল commands/*.md
+/// ও user-invocable skills-এর তালিকা, টাইপ করা query অনুযায়ী ফিল্টার।
+class _SlashSuggestions extends StatelessWidget {
+  const _SlashSuggestions({
+    required this.commands,
+    required this.query,
+    required this.onSelect,
+  });
+
+  final List<SkillInfo> commands;
+  final String query;
+  final ValueChanged<SkillInfo> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final q = query.substring(1).split(' ').first.toLowerCase();
+    final matches = [
+      for (final c in commands)
+        if (q.isEmpty ||
+            c.slug.toLowerCase().contains(q) ||
+            c.title.toLowerCase().contains(q))
+          c,
+    ].take(8).toList();
+    if (matches.isEmpty) return const SizedBox.shrink();
+    return Container(
+      margin: const EdgeInsets.only(bottom: 6),
+      constraints: const BoxConstraints(maxHeight: 180),
+      decoration: BoxDecoration(
+        color: AppColors.darkSurfaceHigh,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: ListView.builder(
+        shrinkWrap: true,
+        itemCount: matches.length,
+        itemBuilder: (context, i) {
+          final c = matches[i];
+          return ListTile(
+            dense: true,
+            leading: Text('/',
+                style: TextStyle(
+                    color: AppColors.accentPurple,
+                    fontWeight: FontWeight.bold)),
+            title: Text('/${c.slug}',
+                style: const TextStyle(fontFamily: 'monospace')),
+            subtitle: Text(
+              c.isCommand
+                  ? (c.argumentHint == null
+                      ? c.description
+                      : '${c.argumentHint} — ${c.description}')
+                  : c.description,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            onTap: () => onSelect(c),
+          );
+        },
       ),
     );
   }

@@ -23,6 +23,7 @@ import '../agent/permission_gate.dart';
 import '../agent/prompt_assembler.dart';
 import '../agent/soul.dart';
 import '../memory/memory_manager.dart';
+import '../ondevice/engine.dart';
 import '../skills/skill_loader.dart';
 import '../tools/memory_tools.dart';
 import '../tools/phone_tools.dart';
@@ -229,6 +230,13 @@ class ChatController extends AsyncNotifier<ChatState> {
     if (s.busy || (text.trim().isEmpty && s.pendingAttachments.isEmpty)) return;
     final db = ref.read(appDatabaseProvider);
 
+    // Upgrade 5: `/command arguments` হলে Claude-স্টাইল command/skill-এর
+    // বডি $ARGUMENTS বদলে প্রম্পট হিসেবে চলে যায়।
+    final slash = text.trim().startsWith('/')
+        ? await SkillLoader().resolveSlashCommand(text)
+        : null;
+    if (slash != null && slash.trim().isNotEmpty) text = slash;
+
     final chatId = s.chatId ?? await db.createChat(title: _titleFrom(text));
     final attachments = s.pendingAttachments;
     state = AsyncData(s.copyWith(
@@ -320,6 +328,7 @@ class ChatController extends AsyncNotifier<ChatState> {
           gate: PermissionGate(),
           requestApproval: _requestApproval,
           autonomyMode: _current().autonomy,
+          trustedScriptPrefixes: await skills.trustedScriptPrefixes(),
         );
 
         buffer = StringBuffer();
@@ -422,6 +431,16 @@ class ChatController extends AsyncNotifier<ChatState> {
         ? 'default'
         : defaultModel;
     final out = <(LlmClient, ModelRef)>[];
+
+    // Upgrade 4: লোড করা অন-ডিভাইস .gguf মডেল — স্পষ্টভাবে নির্বাচিত
+    // ক্লাউড মডেল না থাকলে সবার আগে, থাকলে শেষ fallback হিসেবে যোগ হয়।
+    final onDevicePath = await ref
+        .read(appDatabaseProvider)
+        .getSetting(AppConstants.settingOnDeviceModel);
+    final hasOnDevice = onDevicePath != null &&
+        onDevicePath.isNotEmpty &&
+        File(onDevicePath).existsSync();
+
     Future<void> add(int providerId, String modelId) async {
       final p = await repo.loadProvider(providerId);
       if (p == null) return;
@@ -436,10 +455,25 @@ class ChatController extends AsyncNotifier<ChatState> {
       ));
     }
 
+    if (hasOnDevice && model == null) {
+      out.insert(
+        0,
+        (
+          OnDeviceLlmClient(onDeviceEngine),
+          ModelRef(providerId: 0, modelId: onDevicePath.split('/').last),
+        ),
+      );
+    }
     if (model != null) await add(model.providerId, model.modelId);
     for (final row in providers) {
       if (model != null && row.id == model.providerId) continue;
       await add(row.id, fallbackModel);
+    }
+    if (hasOnDevice && model != null) {
+      out.add((
+        OnDeviceLlmClient(onDeviceEngine),
+        ModelRef(providerId: 0, modelId: onDevicePath.split('/').last),
+      ));
     }
     return out;
   }

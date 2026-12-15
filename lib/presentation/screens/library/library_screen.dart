@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -48,20 +51,26 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   }
 }
 
-class _SkillsTab extends StatefulWidget {
+class _SkillsTab extends ConsumerStatefulWidget {
   const _SkillsTab();
 
   @override
-  State<_SkillsTab> createState() => _SkillsTabState();
+  ConsumerState<_SkillsTab> createState() => _SkillsTabState();
 }
 
-class _SkillsTabState extends State<_SkillsTab> {
+class _SkillsTabState extends ConsumerState<_SkillsTab> {
+  final SkillLoader _loader = SkillLoader();
   late Future<List<SkillInfo>> _future;
+  bool _busy = false;
 
   @override
   void initState() {
     super.initState();
-    _future = SkillLoader().list();
+    _reload();
+  }
+
+  void _reload() {
+    _future = _loader.list();
   }
 
   @override
@@ -72,15 +81,69 @@ class _SkillsTabState extends State<_SkillsTab> {
         final skills = snap.data ?? [];
         return ListView(
           children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Claude Code / Claude AI compatible skills & plugins',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.download_outlined,
+                  color: AppColors.accentBlue),
+              title: const Text('Import Claude Skill / Plugin (ZIP or GitHub)'),
+              subtitle: const Text(
+                  '.zip, .skill, folder or github.com URL — SKILL.md, '
+                  '.claude-plugin, commands and .mcp.json are supported'),
+              onTap: _busy ? null : _importDialog,
+            ),
+            const Divider(height: 16),
             for (final s in skills)
               ListTile(
-                leading: const Icon(Icons.auto_awesome_outlined,
-                    color: AppColors.accentPurple),
-                title: Text(s.title),
-                subtitle: Text(s.description),
-                trailing: Switch(
-                  value: s.enabled,
-                  onChanged: (_) {},
+                leading: Icon(
+                  s.isCommand
+                      ? Icons.terminal_outlined
+                      : Icons.auto_awesome_outlined,
+                  color: s.isCommand
+                      ? AppColors.accentBlue
+                      : AppColors.accentPurple,
+                ),
+                title: Text(s.isCommand ? '/${s.slug}' : s.title),
+                subtitle: Text(
+                  [
+                    if (s.description.isNotEmpty) s.description,
+                    if (s.allowedTools.isNotEmpty)
+                      'tools: ${s.allowedTools.join(', ')}',
+                    if (s.scripts.isNotEmpty)
+                      '${s.scripts.length} script(s) — auto-run in sandbox',
+                  ].where((e) => e.isNotEmpty).join('\n'),
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                isThreeLine: false,
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Switch(
+                      value: s.enabled,
+                      onChanged: (v) async {
+                        await _loader.setEnabled(s.slug, v);
+                        _reload();
+                        setState(() {});
+                      },
+                    ),
+                    IconButton(
+                      tooltip: 'Export as Claude Skill (.zip)',
+                      icon: const Icon(Icons.ios_share_outlined, size: 20),
+                      onPressed: () => _exportSkill(s),
+                    ),
+                  ],
                 ),
                 onTap: () => _showSkill(context, s),
               ),
@@ -88,6 +151,130 @@ class _SkillsTabState extends State<_SkillsTab> {
         );
       },
     );
+  }
+
+  Future<void> _importDialog() async {
+    setState(() => _busy = true);
+    try {
+      final choice = await showDialog<String>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Import Claude Skill / Plugin'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.folder_zip_outlined),
+                title: const Text('Pick a .zip / .skill file'),
+                onTap: () => Navigator.pop(context, 'zip'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.code_outlined),
+                title: const Text('From a GitHub URL'),
+                subtitle: const Text('github.com/owner/repo'),
+                onTap: () => Navigator.pop(context, 'github'),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (choice == null) return;
+      PluginImportReport report;
+      if (choice == 'zip') {
+        final picked = await FilePicker.platform.pickFiles(
+          type: FileType.custom,
+          allowedExtensions: ['zip', 'skill'],
+          withData: true,
+        );
+        final bytes = picked?.files.single.bytes;
+        if (bytes == null) return;
+        report = await _loader.importFromZipBytes(bytes);
+      } else {
+        final url = await _githubUrlDialog();
+        if (url == null || url.trim().isEmpty) return;
+        report = await _loader.importFromGitHub(url.trim());
+      }
+      await _registerMcp(report);
+      _reload();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(
+          'Imported ${report.skillsImported.length} skill(s), '
+          '${report.commandsImported.length} command(s), '
+          '${report.mcpServers.length} MCP server(s)'
+          '${report.warnings.isEmpty ? '' : ' — warnings: ${report.warnings.length}'}',
+        ),
+      ));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Import failed: $e')));
+      }
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<String?> _githubUrlDialog() async {
+    final ctrl = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('GitHub URL'),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          decoration: const InputDecoration(
+            hintText: 'https://github.com/owner/repo',
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(context, ctrl.text),
+              child: const Text('Import')),
+        ],
+      ),
+    );
+  }
+
+  /// Upgrade 5: ইমপোর্ট হওয়া plugin-এর .mcp.json সার্ভারগুলো স্বয়ংক্রিয়ভাবে
+  /// Seek Hunter-এর MCP registry-তে নিবন্ধন।
+  Future<void> _registerMcp(PluginImportReport report) async {
+    if (report.mcpServers.isEmpty) return;
+    final db = ref.read(appDatabaseProvider);
+    final registry = McpRegistry(
+      () => db.getSetting('mcp_servers'),
+      (v) => db.setSetting('mcp_servers', v),
+    );
+    final existing = await registry.list();
+    final names = existing.map((e) => e.name).toSet();
+    for (final s in report.mcpServers) {
+      if (names.contains(s.name)) continue;
+      await registry.add(McpServerConfig(name: s.name, url: s.url));
+    }
+  }
+
+  Future<void> _exportSkill(SkillInfo s) async {
+    try {
+      final bytes = await _loader.exportSkillZipBytes(s.slug);
+      final saved = await FilePicker.platform.saveFile(
+        fileName: '${s.slug}.zip',
+        bytes: Uint8List.fromList(bytes),
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(saved == null
+            ? 'Export cancelled'
+            : 'Exported to $saved — Claude Code/AI compatible'),
+      ));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Export failed: $e')));
+      }
+    }
   }
 
   void _showSkill(BuildContext context, SkillInfo s) {

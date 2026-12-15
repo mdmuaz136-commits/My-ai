@@ -500,7 +500,7 @@ abstract class AppLocalizations {
   /// No description provided for @onDeviceEngineNote.
   ///
   /// In en, this message translates to:
-  /// **'Honest note: this build downloads and stores GGUF models. Running them needs a native llama.cpp plugin that is not bundled yet — the Try button will tell you exactly that.'**
+  /// **'Real on-device inference: a loaded .gguf model runs fully offline in RAM via llama.cpp and streams tokens in Chat. Loading a bigger model needs free RAM (about 1.5x model size).'**
   String get onDeviceEngineNote;
 
   /// No description provided for @onDeviceUrlField.
@@ -622,6 +622,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Something went wrong. Please try again.'**
   String get errorGeneric;
+
+  /// No description provided for @onDeviceLoaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Loaded: {name} — now used in Chat'**
+  String onDeviceLoaded(String name);
+
+  /// No description provided for @onDeviceUnload.
+  ///
+  /// In en, this message translates to:
+  /// **'Unload from RAM'**
+  String get onDeviceUnload;
+
+  /// No description provided for @onDeviceActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get onDeviceActive;
 }
 
 class _AppLocalizationsDelegate

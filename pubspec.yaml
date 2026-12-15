@@ -38,6 +38,9 @@ dependencies:
   # M3: file attachments
   file_picker: ^10.3.3
 
+  # Upgrade 4: real on-device GGUF inference (llama.cpp, Android native build)
+  fllama: ^0.0.1
+
   # M8: scheduled/background task runs + local notifications
   workmanager: ^0.10.10
   flutter_local_notifications: ^17.2.3

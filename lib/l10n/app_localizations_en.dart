@@ -222,7 +222,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onDeviceEngineNote =>
-      'Honest note: this build downloads and stores GGUF models. Running them needs a native llama.cpp plugin that is not bundled yet — the Try button will tell you exactly that.';
+      'Real on-device inference: a loaded .gguf model runs fully offline in RAM via llama.cpp and streams tokens in Chat. Loading a bigger model needs free RAM (about 1.5x model size).';
 
   @override
   String get onDeviceUrlField => 'Model file URL (.gguf)';
@@ -288,4 +288,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorGeneric => 'Something went wrong. Please try again.';
+
+  @override
+  String onDeviceLoaded(String name) {
+    return 'Loaded: $name — now used in Chat';
+  }
+
+  @override
+  String get onDeviceUnload => 'Unload from RAM';
+
+  @override
+  String get onDeviceActive => 'Active';
 }

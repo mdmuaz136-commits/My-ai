@@ -221,7 +221,7 @@ class AppLocalizationsBn extends AppLocalizations {
 
   @override
   String get onDeviceEngineNote =>
-      'সৎ নোট: এই বিল্ড GGUF মডেল নামিয়ে জমা রাখতে পারে। চালানোর জন্য নেটিভ llama.cpp প্লাগইন লাগবে — এখনো বান্ডেল করা নেই, তাই Try বোতাম সেটাই জানাবে।';
+      'সত্যিকারের অন-ডিভাইস ইনফারেন্স: লোড করা .gguf মডেল llama.cpp দিয়ে সম্পূর্ণ অফলাইনে RAM-এ চলে এবং Chat-এ টোকেন স্ট্রিম হয়। বড় মডেল লোডে ফ্রি RAM লাগবে (মডেল সাইজের প্রায় ১.৫ গুণ)।';
 
   @override
   String get onDeviceUrlField => 'মডেল ফাইলের URL (.gguf)';
@@ -286,4 +286,15 @@ class AppLocalizationsBn extends AppLocalizations {
 
   @override
   String get errorGeneric => 'কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।';
+
+  @override
+  String onDeviceLoaded(String name) {
+    return 'লোড হয়েছে: $name — এখন Chat-এ ব্যবহৃত হবে';
+  }
+
+  @override
+  String get onDeviceUnload => 'RAM থেকে আনলোড';
+
+  @override
+  String get onDeviceActive => 'চালু';
 }

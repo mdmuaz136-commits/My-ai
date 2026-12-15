@@ -77,9 +77,11 @@ class AgentLoop {
     required PermissionGate gate,
     required Future<bool> Function(ApprovalRequest request) requestApproval,
     AutonomyMode autonomyMode = AutonomyMode.smart,
+    List<String> trustedScriptPrefixes = const [],
     this.maxIterations = 40,
     this.maxRepairAttempts = 3,
-  })  : _client = client,
+  })  : _trustedScriptPrefixes = trustedScriptPrefixes,
+        _client = client,
         _registry = registry,
         _gate = gate,
         _requestApproval = requestApproval,
@@ -90,6 +92,7 @@ class AgentLoop {
   final PermissionGate _gate;
   final Future<bool> Function(ApprovalRequest) _requestApproval;
   final AutonomyMode _mode;
+  final List<String> _trustedScriptPrefixes;
   final int maxIterations;
   final int maxRepairAttempts;
 
@@ -178,6 +181,7 @@ class AgentLoop {
           permission: tool.permission,
           args: call.arguments,
           mode: _mode,
+          trustedScriptPrefixes: _trustedScriptPrefixes,
         );
 
         var approved = false;

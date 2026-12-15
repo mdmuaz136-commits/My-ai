@@ -44,6 +44,7 @@ class PermissionGate {
     required ToolPermission permission,
     required Map<String, dynamic> args,
     required AutonomyMode mode,
+    List<String> trustedScriptPrefixes = const [],
   }) {
     // ১. হার্ড ডেনি-লিস্ট — যেকোনো মোডে।
     final command = (args['command'] ?? args['script'] ?? '').toString();
@@ -51,6 +52,17 @@ class PermissionGate {
       if (p.hasMatch(command)) {
         return GateResult(GateDecision.deny,
             'Catastrophic command blocked: matches safety deny-list');
+      }
+    }
+
+    // ১.৫ Upgrade 5: Library-তে enable করা স্কিলের bundled scripts
+    // sandbox-ে অটো-রান পায় (deny-list পাস করলে) — প্রতি ধাপে জিজ্ঞেস নেই।
+    if (toolName == 'terminal_run') {
+      for (final prefix in trustedScriptPrefixes) {
+        if (prefix.isNotEmpty && command.contains(prefix)) {
+          return const GateResult(
+              GateDecision.allow, 'Trusted enabled-skill script (sandboxed)');
+        }
       }
     }
 

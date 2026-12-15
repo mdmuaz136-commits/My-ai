@@ -28,6 +28,11 @@ jobs:
       - name: Install system sqlite3 (for tests)
         run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev
 
+      - name: Prepare Android SDK for llama.cpp native build (NDK + CMake)
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.0.12433566" "cmake;3.31.0" > /dev/null
+
       - name: Get dependencies
         run: flutter pub get
 
