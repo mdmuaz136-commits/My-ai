@@ -57,7 +57,8 @@ class SeekHunterAccessibilityService : AccessibilityService() {
             val label = if (text.isNotEmpty()) text else desc
             val interactive = node.isClickable || node.isEditable || node.isScrollable
             if (label.isNotEmpty() || interactive) {
-                val b = node.boundsInScreen
+                val b = android.graphics.Rect()
+                node.getBoundsInScreen(b)
                 val cx = b.centerX()
                 val cy = b.centerY()
                 val flags = buildString {

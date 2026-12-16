@@ -208,7 +208,6 @@ object NativeBridge {
             "ERROR: ${e.message}"
         }
     }
-}
 
     /** UI settle delay-এর পরে result পাঠানো। */
     private fun resultAfterDelay(result: MethodChannel.Result, value: Any, delayMs: Long) {
@@ -362,6 +361,7 @@ object NativeBridge {
         }
         return out.values.toList()
     }
+}
 
 /** ছোট অ্যাপ্লিকেশন ক্লাস: context সব জায়গায় পাওয়ার জন্য। */
 class SeekHunterApp : android.app.Application() {
