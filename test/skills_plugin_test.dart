@@ -16,30 +16,30 @@ Directory _tmpDir() {
 
 Archive _pluginArchive() {
   final a = Archive()
-    ..add(ArchiveFile.string(
+    ..addFile(ArchiveFile.string(
         'my-plugin/.claude-plugin/plugin.json',
         jsonEncode({
           'name': 'my-plugin',
           'description': 'A test Claude Code plugin',
         })))
-    ..add(ArchiveFile.string(
+    ..addFile(ArchiveFile.string(
         'my-plugin/.claude/skills/demo/SKILL.md',
         '---\nname: demo\ndescription: A demo skill\n'
         'allowed-tools: file_read, web_search\n'
         'argument-hint: <topic>\nmodel: sonnet\n'
         'disable-model-invocation: false\nuser-invocable: true\n---\n'
         'Do the demo on \$ARGUMENTS.\n'))
-    ..add(ArchiveFile.string('my-plugin/.claude/skills/demo/scripts/run.sh',
+    ..addFile(ArchiveFile.string('my-plugin/.claude/skills/demo/scripts/run.sh',
         '#!/bin/sh\necho hello\n'))
-    ..add(ArchiveFile.string(
+    ..addFile(ArchiveFile.string(
         'my-plugin/.claude/skills/other/SKILL.md',
         '---\nname: other\ndescription: Another skill\n'
         'disable-model-invocation: true\nuser-invocable: false\n---\n'
         'Hidden helper steps.\n'))
-    ..add(ArchiveFile.string('my-plugin/.claude/commands/fix.md',
+    ..addFile(ArchiveFile.string('my-plugin/.claude/commands/fix.md',
         '---\ndescription: Fix something\nargument-hint: <file>\n---\n'
         'Fix \$ARGUMENTS carefully.\n'))
-    ..add(ArchiveFile.string(
+    ..addFile(ArchiveFile.string(
         'my-plugin/.mcp.json',
         jsonEncode({
           'mcpServers': {
@@ -86,7 +86,7 @@ Body instructions here.
   test('Claude plugin zip imports skills, commands and .mcp.json servers',
       () async {
     final d = _tmpDir();
-    final zip = Uint8List.fromList(ZipEncoder().encode(_pluginArchive()));
+    final zip = Uint8List.fromList(ZipEncoder().encode(_pluginArchive())!);
     final report = await SkillLoader(baseDir: d, seedStarterSkills: false).importFromZipBytes(zip);
 
     expect(report.pluginName, 'my-plugin');
@@ -118,7 +118,7 @@ Body instructions here.
 
   test('slash command resolves with \$ARGUMENTS substitution', () async {
     final d = _tmpDir();
-    final zip = Uint8List.fromList(ZipEncoder().encode(_pluginArchive()));
+    final zip = Uint8List.fromList(ZipEncoder().encode(_pluginArchive())!);
     final loader = SkillLoader(baseDir: d, seedStarterSkills: false);
     await loader.importFromZipBytes(zip);
 
@@ -132,7 +132,7 @@ Body instructions here.
 
   test('skill export zip is a valid archive containing SKILL.md', () async {
     final d = _tmpDir();
-    final zip = Uint8List.fromList(ZipEncoder().encode(_pluginArchive()));
+    final zip = Uint8List.fromList(ZipEncoder().encode(_pluginArchive())!);
     final loader = SkillLoader(baseDir: d, seedStarterSkills: false);
     await loader.importFromZipBytes(zip);
 
@@ -150,7 +150,7 @@ Body instructions here.
   test('setEnabled persists across list() and gates auto-run prefixes',
       () async {
     final d = _tmpDir();
-    final zip = Uint8List.fromList(ZipEncoder().encode(_pluginArchive()));
+    final zip = Uint8List.fromList(ZipEncoder().encode(_pluginArchive())!);
     final loader = SkillLoader(baseDir: d, seedStarterSkills: false);
     await loader.importFromZipBytes(zip);
 

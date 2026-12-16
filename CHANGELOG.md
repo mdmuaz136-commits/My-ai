@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.5.0+7 — Personal Phone Assistant, File Generation, Universal Provider Fix, Banglish Voice Fix
+
+### Added
+- **Real runtime phone permissions**: one-tap Android system popups for `CALL_PHONE`, `READ_CONTACTS`, `SEND_SMS`, `READ_SMS`, `READ_CALENDAR`, `WRITE_CALENDAR`, `RECORD_AUDIO`, `POST_NOTIFICATIONS` via `NativeBridge` (`permissions_status` / `request_permissions`), with a shared live "Phone Assistant Permissions" panel in Onboarding and Settings plus shortcuts to Accessibility Service and Notification Listener settings
+- **`contacts_search` tool**: resolves human names ("Call Abbu") to phone numbers via `ContactsContract` before calls/SMS confirmation
+- **Screen automation upgrades**: `open_app` resolves human app names (WhatsApp, YouTube, Chrome...) via package label matching; `screen_read` returns structured nodes with tap coordinates and editable flags; reliable 450-550ms UI settle delays after tap/swipe/type
+- **`file_generate` tool**: generates PDF (with Inter + NotoSansBengali fonts so Bengali renders correctly), Markdown, CSV, HTML, JSON and TXT files, with a "File Ready" card in chat (Open / Share)
+- **Universal file reader**: `.docx` attachments now extract real text (`word/document.xml` via archive)
+- **SOUL update**: Seek Hunter now acts as both a Coding Agent and a Personal Phone Assistant
+
+### Fixed
+- **Universal non-chat model exclusion**: default model auto-selection never picks image/tts/audio/embedding/guard models on any provider
+- **Smart per-provider default model priority** (Gemini 2.5-flash, Groq llama-3.3-70b, Mistral small, DeepSeek chat, Anthropic sonnet, ...)
+- **Crisp human-readable provider errors**: `401: Invalid API Key`, `429: Quota/Rate limit exceeded — try another model`, etc. instead of raw JSON walls (all Dio error paths, stream `ResponseBody` bodies read and decoded)
+- **Banglish voice typing fixed**: বাংলা/English voice chip, Groq Whisper `language=bn` + Bengali-script-lock prompt, local fallback locked to `bn_BD`
+
 ## 0.4.2+6 — 5-Pass Audit: UI overflow fix, agent output cap, signing & CI resilience
 
 ### Fixed (Pass 1 — analysis)

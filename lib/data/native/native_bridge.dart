@@ -64,6 +64,46 @@ class NativeBridge {
       _call('pdf_extract_text', {'path': path, 'maxChars': maxChars})
           .then((v) => v?.toString());
 
+  /// ফোন পারমিশন: বর্তমান অবস্থা + আসল Android runtime popups।
+  Future<Map<String, bool>> permissionsStatus() async {
+    final v = await _call('permissions_status', {});
+    if (v is Map) {
+      return v.map((k, value) => MapEntry(k.toString(), value == true));
+    }
+    return {};
+  }
+
+  Future<Map<String, bool>> requestPermissions(List<String> names) async {
+    final v = await _call('request_permissions', {'permissions': names});
+    if (v is Map) {
+      return v.map((k, value) => MapEntry(k.toString(), value == true));
+    }
+    return {};
+  }
+
+  /// পরিচিতি খোঁজা — "Call Abbu" / "SMS Rahim"-এর নম্বর বের করতে।
+  Future<List<Map<String, String>>> contactsSearch(String query) async {
+    final v = await _call('contacts_search', {'query': query});
+    if (v is List) {
+      return [
+        for (final e in v)
+          if (e is Map)
+            e.map((k, value) => MapEntry(k.toString(), value.toString())),
+      ];
+    }
+    return const [];
+  }
+
+  Future<void> openAccessibilitySettings() =>
+      _call('open_accessibility_settings', {});
+
+  Future<void> openNotificationListenerSettings() =>
+      _call('open_notification_listener_settings', {});
+
+  /// তৈরি করা ফাইল সিস্টেম viewer অ্যাপে খোলা।
+  Future<bool> openFile(String path) async =>
+      await _call('open_file', {'path': path}) == true;
+
   Future<Map<String, String>?> sandboxInfo() async {
     final v = await _call('sandbox_info', {});
     if (v is Map) {

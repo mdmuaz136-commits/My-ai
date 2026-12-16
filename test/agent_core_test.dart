@@ -90,7 +90,7 @@ void main() {
         now: DateTime(2026, 12, 15, 10, 30),
         deviceContext: 'battery 80%, online',
         tools: [
-          ToolSpec(
+          const ToolSpec(
             name: 'file_read',
             description: 'Read a file',
             parametersJsonSchema: {

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- file_generate টুলের ফাইল সিস্টেম viewer অ্যাপে খোলার জন্য (ACTION_VIEW)। -->
+<paths>
+    <files-path name="generated" path="." />
+    <files-path name="projects" path="projects/" />
+    <cache-path name="cache" path="." />
+</paths>

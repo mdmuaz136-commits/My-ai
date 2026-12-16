@@ -15,6 +15,7 @@ import '../providers/llm_client.dart';
 import '../tools/tool.dart';
 import '../skills/skill_loader.dart';
 import '../tools/file_tools.dart';
+import '../tools/file_generate.dart';
 import '../tools/github_tool.dart';
 import '../tools/memory_tools.dart';
 import '../tools/shell_tools.dart';
@@ -119,6 +120,7 @@ Future<String> _runSingleTask({
     ..register(MemoryWriteTool(MemoryManager()))
     ..register(SkillLoadTool(SkillLoader()));
   registerFileTools(registry);
+    registry.register(FileGenerateTool());
 
   final memory = MemoryManager();
   final savedSoul = await db.getSetting(AppConstants.settingSoulPrompt);

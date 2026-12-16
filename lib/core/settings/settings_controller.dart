@@ -12,6 +12,7 @@ class AppSettings {
     this.theme = 'dark',
     this.onboarded = false,
     this.appLock = false,
+    this.voiceLanguage = 'bn',
   });
 
   final String language; // 'bn' | 'en' | 'system'
@@ -19,17 +20,22 @@ class AppSettings {
   final bool onboarded;
   final bool appLock;
 
+  /// ভয়েস টাইপিং ভাষা: 'bn' = সবসময় পরিষ্কার বাংলা লিপি, 'en' = English।
+  final String voiceLanguage;
+
   AppSettings copyWith({
     String? language,
     String? theme,
     bool? onboarded,
     bool? appLock,
+    String? voiceLanguage,
   }) {
     return AppSettings(
       language: language ?? this.language,
       theme: theme ?? this.theme,
       onboarded: onboarded ?? this.onboarded,
       appLock: appLock ?? this.appLock,
+      voiceLanguage: voiceLanguage ?? this.voiceLanguage,
     );
   }
 }
@@ -42,12 +48,14 @@ class SettingsController extends AsyncNotifier<AppSettings> {
     final theme = await db.getSetting(AppConstants.settingTheme);
     final onboarded = await db.getSetting(AppConstants.settingOnboarded);
     final lock = await db.getSetting(AppConstants.settingAppLock);
+    final voiceLang = await db.getSetting(AppConstants.settingVoiceLanguage);
 
     return AppSettings(
       language: lang ?? 'system',
       theme: theme ?? 'dark',
       onboarded: onboarded == 'true',
       appLock: lock == 'true',
+      voiceLanguage: voiceLang ?? 'bn',
     );
   }
 
@@ -62,6 +70,11 @@ class SettingsController extends AsyncNotifier<AppSettings> {
 
   Future<void> setAppLock(bool enabled) => _save(AppConstants.settingAppLock,
       enabled ? 'true' : 'false', (s) => s.copyWith(appLock: enabled));
+
+  Future<void> setVoiceLanguage(String value) => _save(
+      AppConstants.settingVoiceLanguage,
+      value,
+      (s) => s.copyWith(voiceLanguage: value));
 
   Future<void> _save(
     String key,

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show OrderingTerm, Value;
+import 'package:archive/archive.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -16,6 +17,7 @@ import '../models/models.dart';
 import '../providers/llm_client.dart';
 import '../tools/ask_user_tool.dart';
 import '../tools/file_tools.dart';
+import '../tools/file_generate.dart';
 import '../tools/tool.dart';
 import '../tools/web_tools.dart';
 import '../agent/agent_loop.dart';
@@ -41,6 +43,7 @@ class ChatMessageView {
     this.isStreaming = false,
     this.usage,
     this.error,
+    this.generatedFilePath,
   });
 
   final int? id;
@@ -50,11 +53,15 @@ class ChatMessageView {
   final Usage? usage;
   final String? error;
 
+  /// file_generate টুল সফল হলে তৈরি ফাইলের পাথ — চ্যাটে "File Ready" কার্ড।
+  final String? generatedFilePath;
+
   ChatMessageView copyWith({
     String? content,
     bool? isStreaming,
     Usage? usage,
     String? error,
+    String? generatedFilePath,
   }) {
     return ChatMessageView(
       id: id,
@@ -63,6 +70,7 @@ class ChatMessageView {
       isStreaming: isStreaming ?? this.isStreaming,
       usage: usage ?? this.usage,
       error: error ?? this.error,
+      generatedFilePath: generatedFilePath ?? this.generatedFilePath,
     );
   }
 }
@@ -226,7 +234,7 @@ class ChatController extends AsyncNotifier<ChatState> {
 
   /// ড্রয়ার/টপ বারের + বোতাম: নতুন ফাঁকা চ্যাট।
   void startNewChat() {
-    state = AsyncData(const ChatState());
+    state = const AsyncData(ChatState());
   }
 
   /// Permission sheet-এর উত্তর।
@@ -259,7 +267,7 @@ class ChatController extends AsyncNotifier<ChatState> {
             content: text.isEmpty && attachments.isNotEmpty
                 ? "[attachments: ${attachments.map((a) => a.name).join(', ')}]"
                 : text),
-        ChatMessageView(role: 'assistant', content: '', isStreaming: true),
+        const ChatMessageView(role: 'assistant', content: '', isStreaming: true),
       ],
       activity: [],
       clearAttachments: true,
@@ -376,6 +384,14 @@ class ChatController extends AsyncNotifier<ChatState> {
                 status: ev.isError ? ToolChipStatus.error : ToolChipStatus.done,
                 output: ev.output,
               ));
+              // file_generate সফল হলে শেষ মেসেজে "File Ready" কার্ড যোগ।
+              if (ev.call.name == 'file_generate' && !ev.isError) {
+                final match =
+                    RegExp(r'FILE GENERATED: (.+?) \(').firstMatch(ev.output);
+                if (match != null) {
+                  _attachGeneratedFile(match.group(1)!);
+                }
+              }
             case AgentUsage():
               usage = ev.usage;
               await _logUsage(chatId, attemptModel, ev.usage);
@@ -626,6 +642,16 @@ class ChatController extends AsyncNotifier<ChatState> {
       return;
     }
 
+    // UX upgrade: .docx — zip থেকে word/document.xml খুলে টেক্সট বের করা।
+    if (ext == 'docx' && path != null) {
+      final text = _extractDocxText(path);
+      final content = text == null
+          ? '[Attachment: $name — could not read docx]'
+          : 'Attached Word document `$name`:\n$text';
+      await send(content);
+      return;
+    }
+
     const textExts = {
       'txt', 'md', 'dart', 'py', 'js', 'ts', 'json', 'yaml', 'yml',
       'html', 'css', 'csv', 'log', 'kt', 'java', 'sh', 'toml', 'xml',
@@ -648,6 +674,30 @@ class ChatController extends AsyncNotifier<ChatState> {
   /// UI পড়ে সতর্কবার্তা দেখায় (ছবি অ্যাটাচ করা হলে vision-হীন মডেলে)।
   String? get attachmentWarning => _attachmentWarning;
   String? _attachmentWarning;
+
+  /// .docx → word/document.xml থেকে প্লেইন টেক্সট (archive প্যাকেজ, pure Dart)।
+  static String? _extractDocxText(String path) {
+    try {
+      final input = File(path).readAsBytesSync();
+      final archive = ZipDecoder().decodeBytes(input);
+      final docXml = archive.findFile('word/document.xml');
+      if (docXml == null) return null;
+      var xml = utf8.decode(docXml.content as List<int>);
+      // প্যারাগ্রাফ সীমানায় নিউলাইন, বাকি ট্যাগ মুছে ফেলা।
+      xml = xml.replaceAll('</w:p>', '\n');
+      xml = xml.replaceAll(RegExp(r'<[^>]+>'), '');
+      xml = xml
+          .replaceAll('&amp;', '&')
+          .replaceAll('&lt;', '<')
+          .replaceAll('&gt;', '>')
+          .replaceAll('&quot;', '"')
+          .replaceAll('&apos;', "'");
+      final text = xml.replaceAll(RegExp(r'\n{3,}'), '\n\n').trim();
+      return text.isEmpty ? null : text;
+    } catch (_) {
+      return null;
+    }
+  }
 
   void clearAttachments() {
     state = AsyncData(_current().copyWith(clearAttachments: true));
@@ -684,6 +734,7 @@ class ChatController extends AsyncNotifier<ChatState> {
       ..register(SkillLoadTool(SkillLoader()))
       ..register(ScheduleTaskTool(Scheduler(ref.read(appDatabaseProvider))));
     registerFileTools(registry);
+    registry.register(FileGenerateTool());
     registerPhoneTools(registry);
     return registry;
   }
@@ -704,6 +755,17 @@ class ChatController extends AsyncNotifier<ChatState> {
         content: content,
         isStreaming: isStreaming,
       );
+      return copy;
+    });
+  }
+
+  /// file_generate-এর ফলাফলে শেষ assistant মেসেজে ফাইল পাথ জুড়ে দেয়।
+  void _attachGeneratedFile(String path) {
+    _mutateMessages((msgs) {
+      if (msgs.isEmpty || msgs.last.role != 'assistant') return msgs;
+      final copy = List<ChatMessageView>.from(msgs);
+      copy[copy.length - 1] =
+          copy.last.copyWith(generatedFilePath: path);
       return copy;
     });
   }

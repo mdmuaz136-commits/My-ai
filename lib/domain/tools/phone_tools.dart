@@ -59,7 +59,7 @@ class AppOpenTool extends AgentTool {
   @override
   String get name => 'app_open';
   @override
-  String get description => 'Open an app by package name (e.g. com.whatsapp).';
+  String get description => 'Open an app by package name (com.whatsapp) OR a human app name (WhatsApp, YouTube, Chrome, Settings).';
   @override
   ToolPermission get permission => ToolPermission.ask;
 
@@ -239,9 +239,54 @@ class CallStartTool extends AgentTool {
           : 'ERROR: call failed (permission).');
 }
 
+
+/// contacts_search — নাম দিয়ে পরিচিতির ফোন নম্বর খোঁজা (safe)।
+/// "Call Abbu" / "SMS Rahim"-এর মতো রিকোয়েস্টে প্রথমে এটা দিয়ে নম্বর বের করা হয়,
+/// তারপর call_start/sms_send Permission Gate-এর মাধ্যমে confirm চায়।
+class ContactsSearchTool extends AgentTool {
+  @override
+  String get name => 'contacts_search';
+  @override
+  String get description =>
+      'Search phone contacts by name and return their phone numbers. '
+      'Use this BEFORE call_start or sms_send when the user gives a person '
+      'name instead of a number (e.g. "Call Abbu").';
+  @override
+  ToolPermission get permission => ToolPermission.safe;
+
+  @override
+  Map<String, dynamic> get parametersSchema => {
+        'type': 'object',
+        'properties': {
+          'query': {
+            'type': 'string',
+            'description': 'Person name or part of it (e.g. "Abbu")',
+          },
+        },
+        'required': ['query'],
+      };
+
+  @override
+  Future<String> run(Map<String, dynamic> args, ToolContext context) =>
+      runNative((b) async {
+        final results = await b.contactsSearch(args['query'].toString());
+        if (results.isEmpty) {
+          return 'No contacts found for "${args['query']}".';
+        }
+        if (results.length == 1 && results.first.containsKey('error')) {
+          return 'ERROR: ${results.first['error']}. Ask the user to grant '
+              'the Contacts permission in Settings.';
+        }
+        return [
+          for (final c in results) '${c['name']}: ${c['number']}',
+        ].join('\n');
+      });
+}
+
 /// সব ফোন টুল একবারে রেজিস্টার।
 void registerPhoneTools(ToolRegistry registry) {
   registry
+    ..register(ContactsSearchTool())
     ..register(NotificationsReadTool())
     ..register(NotificationReplyTool())
     ..register(AppOpenTool())

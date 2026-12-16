@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme/app_colors.dart';
@@ -34,19 +35,25 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
     return Scaffold(
       drawer: const AppDrawer(),
+      // বাঁ কিনারা থেকে ডানে সোয়াইপ করলেই Drawer খুলবে (Claude-স্টাইল)।
+      drawerEnableOpenDragGesture: true,
+      drawerEdgeDragWidth: 72,
       appBar: AppBar(
         leading: Builder(
           builder: (context) => IconButton(
             icon: const Icon(Icons.menu),
-            onPressed: () => Scaffold.of(context).openDrawer(),
+            onPressed: () {
+              HapticFeedback.lightImpact();
+              Scaffold.of(context).openDrawer();
+            },
             tooltip: MaterialLocalizations.of(context).openAppDrawerTooltip,
           ),
         ),
         title: const SizedBox.shrink(),
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 4),
-            child: Center(child: const _ModelModePill()),
+          const Padding(
+            padding: EdgeInsets.only(right: 4),
+            child: Center(child: _ModelModePill()),
           ),
           IconButton(
             tooltip: l.navNewChat,
@@ -59,7 +66,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       ),
       body: IndexedStack(
         index: _tab,
-        children: [
+        children: const [
           ChatScreen(),
           FilesScreen(),
           LibraryScreen(),
@@ -80,19 +87,28 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                 icon: Icons.chat_bubble_outline,
                 selected: _tab == 0,
                 tooltip: l.tabChat,
-                onTap: () => setState(() => _tab = 0),
+                onTap: () {
+                HapticFeedback.selectionClick();
+                setState(() => _tab = 0);
+              },
               ),
               _BottomTab(
                 icon: Icons.folder_outlined,
                 selected: _tab == 1,
                 tooltip: l.tabFiles,
-                onTap: () => setState(() => _tab = 1),
+                onTap: () {
+                HapticFeedback.selectionClick();
+                setState(() => _tab = 1);
+              },
               ),
               _BottomTab(
                 icon: Icons.auto_awesome_outlined,
                 selected: _tab == 2,
                 tooltip: l.navLibrary,
-                onTap: () => setState(() => _tab = 2),
+                onTap: () {
+                HapticFeedback.selectionClick();
+                setState(() => _tab = 2);
+              },
               ),
             ],
           ),
@@ -191,10 +207,10 @@ class _ModelModePill extends ConsumerWidget {
         child: ListView(
           shrinkWrap: true,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 4),
               child: Text('Autonomy mode',
-                  style: const TextStyle(fontWeight: FontWeight.w700)),
+                  style: TextStyle(fontWeight: FontWeight.w700)),
             ),
             for (final mode in AutonomyMode.values)
               ListTile(
@@ -221,10 +237,10 @@ class _ModelModePill extends ConsumerWidget {
                 },
               ),
             const Divider(),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 4, 16, 4),
               child: Text('Model',
-                  style: const TextStyle(fontWeight: FontWeight.w700)),
+                  style: TextStyle(fontWeight: FontWeight.w700)),
             ),
             FutureBuilder<List<ProviderConfig>>(
               future: ref.read(providerListProvider.future),

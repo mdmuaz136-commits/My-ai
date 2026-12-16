@@ -25,7 +25,7 @@ Future<String> describeDioError(
       final msg = extractJsonErrorMessage(
         Map<String, dynamic>.from(data),
       );
-      return msg ?? _statusLine(e, fallback);
+      return msg != null ? _withStatus(msg, e) : _statusLine(e, fallback);
     }
     return _statusLine(e, fallback);
   } catch (_) {
@@ -41,10 +41,41 @@ String _extractFromText(String text, DioException e, String fallback) {
     final json = jsonDecode(t);
     if (json is Map<String, dynamic>) {
       final msg = extractJsonErrorMessage(json);
-      if (msg != null) return msg;
+      if (msg != null) return _withStatus(msg, e);
     }
   } catch (_) {}
-  return t.length > 400 ? '${t.substring(0, 400)}…' : t;
+  final clipped = t.length > 200 ? '${t.substring(0, 200)}…' : t;
+  return _withStatus(clipped, e);
+}
+
+/// HTTP status অনুযায়ী ছোট, মানব-পাঠযোগ্য অর্থ জুড়ে দেয়:
+/// যেমন `401: Invalid API Key` / `429: Quota/Rate limit exceeded — try
+/// another model` / `404: Model not found` / `Network offline`।
+String _withStatus(String message, DioException e) {
+  final code = e.response?.statusCode;
+  final m = message.trim();
+  if (code == null) {
+    if (e.type == DioExceptionType.connectionError ||
+        e.type == DioExceptionType.connectionTimeout) {
+      return 'Network offline — check your internet connection';
+    }
+    return m;
+  }
+  final meaning = switch (code) {
+    400 => 'Bad request',
+    401 => 'Invalid API Key',
+    403 => 'Access denied',
+    404 => 'Model not found',
+    413 => 'Payload too large',
+    422 => 'Invalid request parameters',
+    429 => 'Quota/Rate limit exceeded — try another model',
+    >= 500 => 'Provider server error',
+    _ => '',
+  };
+  if (meaning.isEmpty) return '$code: $m';
+  // আসল message-এ কারণ থাকলে status + কারণ; নাহলে শুধু status + অর্থ।
+  final short = m.length > 120 ? '${m.substring(0, 120)}…' : m;
+  return '$code: $meaning — $short';
 }
 
 /// প্রোভাইডারের JSON error body থেকে মানব-পাঠযোগ্য message:

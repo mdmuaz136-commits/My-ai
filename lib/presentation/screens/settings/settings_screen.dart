@@ -8,6 +8,7 @@ import '../../../data/db/database.dart';
 import '../../../data/secure/secure_storage.dart';
 import '../providers/providers_screen.dart';
 import '../terminal/terminal_screen.dart';
+import '../../widgets/phone_permissions_panel.dart';
 import '../../widgets/seek_hunter_logo.dart';
 
 /// সেটিংস: মূল অপশন এক স্ক্রিনে, বিরলগুলো "Advanced"-এ (কোলাপ্সড)।
@@ -58,6 +59,7 @@ class SettingsScreen extends ConsumerWidget {
             onTap: () =>
                 Navigator.pushNamed(context, ProvidersScreen.routeName),
           ),
+          const PhonePermissionsPanel(),
           ListTile(
             leading: const Icon(Icons.backup_outlined),
             title: Text(l.settingsData),
@@ -88,13 +90,13 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                 ),
                 ListTile(
-                  title: Text('SOUL / system prompt'),
+                  title: const Text('SOUL / system prompt'),
                   subtitle: Text(l.settingsSoulSub),
                   onTap: () => _editSoulPrompt(context, ref),
                 ),
                 ListTile(
                   // গোপন তথ্য নিশ্চিত করার সহজ টেস্ট: কোনো কী সেভ আছে কি না।
-                  title: Text('Secure storage test'),
+                  title: const Text('Secure storage test'),
                   subtitle: const Text(
                       'Writes a temp secret, checks it, then deletes it'),
                   onTap: () => _testSecureStorage(context, secure),

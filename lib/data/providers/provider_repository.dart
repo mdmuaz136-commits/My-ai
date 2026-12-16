@@ -208,18 +208,68 @@ class ProviderRepository {
   }
 
   /// /models তালিকা থেকে সেরা active chat মডেল বাছাই:
-  /// embedding/tts/image বাদ, tool-capable অগ্রাধিকার, নতুন স্থিতিশীল
-  /// সংস্করণ (যেমন gemini-2.5-flash) আগে, deprecated/preview পরে।
-  static String? pickBestChatModel(List<ModelInfo> models) {
-    final chat = models.where((m) => m.supportsTools).toList();
-    final pool = chat.isNotEmpty ? chat : models;
+  /// ১) সব প্রোভাইডারে নন-চ্যাট মডেল (image/tts/embed/rerank/guard…) বাদ।
+  /// ২) প্রোভাইডার-ভিত্তিক পরিচিত ভালো মডেলের priority তালিকা।
+  /// ৩) না মিললে tool-capable প্রথম মডেল, নতুন সংস্করণ অগ্রাধিকার।
+  static String? pickBestChatModel(List<ModelInfo> models,
+      {String? providerHint}) {
+    final nonChat = RegExp(
+        r'image|imagen|veo|dall-e|flux|whisper|tts|audio|speech|realtime|'
+        r'transcribe|embedding|embed|rerank|moderation|guard|shield|aqa');
+    final chat =
+        models.where((m) => m.supportsTools && !nonChat.hasMatch(m.modelId));
+    final pool = chat.isNotEmpty
+        ? chat.toList()
+        : models.where((m) => !nonChat.hasMatch(m.modelId)).toList();
     if (pool.isEmpty) return null;
+    final ids = pool.map((m) => m.modelId).toList();
+    final hint = (providerHint ?? '').toLowerCase();
+
+    // প্রোভাইডার-ভিত্তিক স্মার্ট priority।
+    final priorities = <RegExp, List<RegExp>>{
+      RegExp('gemini', caseSensitive: false): [
+        RegExp(r'^gemini-2\.5-flash$', caseSensitive: false),
+        RegExp(r'^gemini-2\.5-flash-lite', caseSensitive: false),
+        RegExp(r'^gemini-2\.0-flash', caseSensitive: false),
+        RegExp(r'^gemini-', caseSensitive: false),
+      ],
+      RegExp('groq', caseSensitive: false): [
+        RegExp('llama-3\\.3-70b-versatile', caseSensitive: false),
+        RegExp('llama-3\\.1-8b-instant', caseSensitive: false),
+      ],
+      RegExp('mistral', caseSensitive: false): [
+        RegExp('mistral-small-latest', caseSensitive: false),
+        RegExp('mistral-large-latest', caseSensitive: false),
+        RegExp('codestral-latest', caseSensitive: false),
+      ],
+      RegExp('deepseek', caseSensitive: false): [
+        RegExp('deepseek-chat', caseSensitive: false),
+        RegExp('deepseek-reasoner', caseSensitive: false),
+      ],
+      RegExp('anthropic|claude', caseSensitive: false): [
+        RegExp('claude-sonnet-4', caseSensitive: false),
+        RegExp('claude-3-7-sonnet', caseSensitive: false),
+        RegExp('claude-3-5-sonnet', caseSensitive: false),
+        RegExp('claude-3-5-haiku', caseSensitive: false),
+      ],
+    };
+
+    for (final entry in priorities.entries) {
+      final applies = hint.contains(entry.key) ||
+          ids.any((id) => id.toLowerCase().contains(
+              entry.key.pattern.toLowerCase().replaceAll('\\', '')));
+      if (!applies) continue;
+      for (final p in entry.value) {
+        for (final id in ids) {
+          if (p.hasMatch(id)) return id;
+        }
+      }
+    }
+
+    // OpenRouter/custom: প্রথম valid টেক্সট-চ্যাট মডেল (টুল-ক্যাপাবল আগে)।
     int score(String id) {
       final s = id.toLowerCase();
       var v = 0;
-      if (RegExp(r'embed|whisper|tts|imagen|aqa|veo|audio').hasMatch(s)) {
-        v -= 10;
-      }
       if (s.contains('2.5')) {
         v += 4;
       } else if (s.contains('2.0')) {
@@ -245,7 +295,8 @@ class ProviderRepository {
       ProviderConfig row, String apiKey) async {
     try {
       final models = await fetchModels(row, apiKey);
-      final pick = pickBestChatModel(models);
+      final pick = pickBestChatModel(models,
+          providerHint: '${row.name} ${row.baseUrl}');
       if (pick == null) return null;
       await _db.setSetting(AppConstants.settingDefaultModel, pick);
       return pick;
@@ -275,7 +326,8 @@ class ProviderRepository {
         }
         final known = models.any((m) => m.modelId == modelId);
         if (!known) {
-          final best = pickBestChatModel(models);
+          final best = pickBestChatModel(models,
+              providerHint: '${row.name} ${row.baseUrl}');
           if (best != null) {
             effectiveModel = best;
             await _db.setSetting(AppConstants.settingDefaultModel, best);

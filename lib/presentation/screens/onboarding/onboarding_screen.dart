@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../core/settings/settings_controller.dart';
+import '../../widgets/phone_permissions_panel.dart';
 import '../../widgets/seek_hunter_logo.dart';
 
 /// চার ধাপের অনবোর্ডিং:
@@ -53,11 +54,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     title: l.onboardingProviderTitle,
                     body: l.onboardingProviderBody,
                   ),
-                  _infoPage(
-                    icon: Icons.lock_outline,
-                    title: l.onboardingPermissionsTitle,
-                    body: l.onboardingPermissionsBody,
-                  ),
+                  _permissionsPage(l),
                   _securityPage(l),
                 ],
               ),
@@ -121,6 +118,43 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     required String body,
   }) {
     return _pageScaffold(icon: icon, title: title, body: body);
+  }
+
+  /// ধাপ ৩: আসল ফোন পারমিশন — লাইভ Granted/Not granted ব্যাজ সহ।
+  Widget _permissionsPage(AppLocalizations l) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Column(
+        children: [
+          const SizedBox(height: 8),
+          const SeekHunterLogo(size: 48),
+          const SizedBox(height: 16),
+          const Icon(Icons.lock_outline, size: 36, color: AppColors.accentPurple),
+          const SizedBox(height: 12),
+          Text(
+            l.onboardingPermissionsTitle,
+            textAlign: TextAlign.center,
+            style: Theme.of(context)
+                .textTheme
+                .titleLarge
+                ?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Text(
+              l.onboardingPermissionsBody,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: AppColors.textSecondaryDark,
+                  ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          const PhonePermissionsPanel(),
+        ],
+      ),
+    );
   }
 
   Widget _pageScaffold({

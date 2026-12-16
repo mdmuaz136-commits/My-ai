@@ -1,19 +1,22 @@
+import 'package:flutter/material.dart';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../data/native/native_bridge.dart';
 import '../../../data/providers/provider_repository.dart';
 import '../../../data/voice/groq_whisper.dart';
 import '../../../domain/agent/agent_loop.dart' show ApprovalRequest;
 import '../../../domain/agent/permission_gate.dart' show AutonomyMode;
+import '../../../core/settings/settings_controller.dart';
 import '../../../domain/chat/chat_controller.dart';
 import '../../../domain/skills/skill_loader.dart';
 
@@ -280,18 +283,35 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             if (chat.pendingAttachments.isNotEmpty)
               _AttachmentChips(chat: chat),
             if (_recording || _listening || _transcribing)
-              Align(
-                alignment: Alignment.centerRight,
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 4, right: 8),
-                  child: _VoiceBadge(
-                    label: _transcribing
-                        ? l.voiceTranscribing
-                        : (_whisperMode ? 'Whisper' : 'Local'),
-                    active: _recording || _listening,
-                  ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4, right: 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    _VoiceLanguageChip(
+                      isBn: _voiceLang() == 'bn',
+                      onToggle: _transcribing
+                          ? null
+                          : () {
+                              HapticFeedback.selectionClick();
+                              final next =
+                                  _voiceLang() == 'bn' ? 'en' : 'bn';
+                              ref
+                                  .read(settingsControllerProvider.notifier)
+                                  .setVoiceLanguage(next);
+                              setState(() {});
+                            },
+                    ),
+                    const SizedBox(width: 6),
+                    _VoiceBadge(
+                      label: _transcribing
+                          ? l.voiceTranscribing
+                          : (_whisperMode ? 'Whisper' : 'Local'),
+                      active: _recording || _listening,
+                    ),
+                  ],
                 ),
-            ),
+              ),
             if (_showSlash) _SlashSuggestions(
               commands: _slashCommands,
               query: _controller.text,
@@ -377,6 +397,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     );
   }
 
+  /// ভয়েস টাইপিং ভাষা — settings-এ সেভ থাকে ('bn' | 'en')।
+  String _voiceLang() =>
+      ref.read(settingsControllerProvider).value?.voiceLanguage ?? 'bn';
+
   /// দুই-স্তরের ভয়েস ইনপুট:
   /// ১) প্রাইমারি — Groq Whisper (whisper-large-v3-turbo), .m4a রেকর্ড করে
   ///    ট্রান্সক্রাইব (বাংলা+ইংরেজি মিক্সে সবচেয়ে ভালো)।
@@ -447,8 +471,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         groqKey = null;
       }
       if (path != null && path.isNotEmpty && groqKey != null) {
-        text = await GroqWhisperClient()
-            .transcribe(audioPath: path, apiKey: groqKey);
+        final lang = _voiceLang();
+        text = await GroqWhisperClient().transcribe(
+          audioPath: path,
+          apiKey: groqKey,
+          language: lang,
+          prompt: lang == 'bn'
+              ? 'বাংলায় পরিষ্কারভাবে লিখুন। ইংরেজি টেকনিক্যাল শব্দ যেমন API, '
+                  'GitHub, APK, Flutter ইংরেজিতেই রাখুন।'
+              : null,
+        );
       }
       if (text == null || text.trim().isEmpty) {
         if (path != null && path.isNotEmpty) {
@@ -515,9 +547,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       _snack(AppLocalizations.of(context)!.voiceNotAvailable);
       return;
     }
-    final isBn =
-        AppLocalizations.of(context)!.localeName.startsWith('bn');
-    final localeId = isBn ? 'bn-BD' : 'en-US';
+    final isBn = _voiceLang() == 'bn';
+    final localeId = isBn ? 'bn_BD' : 'en_US';
     final availableLocales = await _speech.locales();
     if (!mounted) return;
     final hasLocale =
@@ -720,6 +751,91 @@ class _MessageBlock extends StatelessWidget {
             message.content + (message.isStreaming ? ' ▌' : ''),
             style: theme.textTheme.bodyLarge?.copyWith(height: 1.5),
           ),
+          if (message.generatedFilePath != null) ...[
+            const SizedBox(height: 10),
+            _FileReadyCard(path: message.generatedFilePath!),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// file_generate সফল হলে চ্যাটে "File Ready" কার্ড — Open ও Share/Save বাটন।
+class _FileReadyCard extends StatelessWidget {
+  const _FileReadyCard({required this.path});
+
+  final String path;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final name = path.split('/').last;
+    final ext = name.contains('.') ? name.split('.').last.toUpperCase() : 'FILE';
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: cs.outlineVariant),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: cs.primary.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              ext.length > 4 ? 'FILE' : ext,
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+                color: cs.primary,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('File ready ✓',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                const SizedBox(height: 2),
+                Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'Open',
+            icon: const Icon(Icons.open_in_new, size: 20),
+            onPressed: () async {
+              final ok = await NativeBridge().openFile(path);
+              if (context.mounted && !ok) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('No app found to open .$ext files')),
+                );
+              }
+            },
+          ),
+          IconButton(
+            tooltip: 'Share / Save to Downloads',
+            icon: const Icon(Icons.share_outlined, size: 20),
+            onPressed: () async {
+              try {
+                await Share.shareXFiles([XFile(path)], text: name);
+              } catch (_) {}
+            },
+          ),
         ],
       ),
     );
@@ -889,7 +1005,7 @@ class _SlashSuggestions extends StatelessWidget {
           final c = matches[i];
           return ListTile(
             dense: true,
-            leading: Text('/',
+            leading: const Text('/',
                 style: TextStyle(
                     color: AppColors.accentPurple,
                     fontWeight: FontWeight.bold)),
@@ -991,6 +1107,57 @@ class _VoiceBadge extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// ভয়েস ভাষা চিপ: বাংলা ⇄ English — settings-এ persist হয়।
+class _VoiceLanguageChip extends StatelessWidget {
+  const _VoiceLanguageChip({required this.isBn, required this.onToggle});
+
+  final bool isBn;
+  final VoidCallback? onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return GestureDetector(
+      onTap: onToggle,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: cs.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: cs.outlineVariant),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'বাংলা',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: isBn ? FontWeight.w800 : FontWeight.w400,
+                color: isBn ? cs.primary : cs.onSurfaceVariant,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 5),
+              child: Text('/',
+                  style: TextStyle(
+                      fontSize: 11, color: cs.onSurfaceVariant)),
+            ),
+            Text(
+              'English',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: !isBn ? FontWeight.w800 : FontWeight.w400,
+                color: !isBn ? cs.primary : cs.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

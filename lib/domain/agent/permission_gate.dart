@@ -50,7 +50,7 @@ class PermissionGate {
     final command = (args['command'] ?? args['script'] ?? '').toString();
     for (final p in _denyPatterns) {
       if (p.hasMatch(command)) {
-        return GateResult(GateDecision.deny,
+        return const GateResult(GateDecision.deny,
             'Catastrophic command blocked: matches safety deny-list');
       }
     }
@@ -72,13 +72,13 @@ class PermissionGate {
         if (permission == ToolPermission.safe) {
           return const GateResult(GateDecision.allow, 'Safe tool');
         }
-        return GateResult(GateDecision.ask, 'Ask-everything mode');
+        return const GateResult(GateDecision.ask, 'Ask-everything mode');
 
       case AutonomyMode.smart:
         if (permission == ToolPermission.safe) {
           return const GateResult(GateDecision.allow, 'Safe tool');
         }
-        return GateResult(GateDecision.ask, 'Sensitive tool needs approval');
+        return const GateResult(GateDecision.ask, 'Sensitive tool needs approval');
 
       case AutonomyMode.fullAuto:
         if (permission == ToolPermission.safe) {
@@ -88,12 +88,12 @@ class PermissionGate {
         if (toolName == 'terminal_run') {
           for (final p in _terminalWritePatterns) {
             if (p.hasMatch(command)) {
-              return GateResult(
+              return const GateResult(
                   GateDecision.ask, 'Write-ish shell command in Full auto');
             }
           }
         }
-        return GateResult(
+        return const GateResult(
             GateDecision.allow, 'Full auto (non-catastrophic)');
     }
   }

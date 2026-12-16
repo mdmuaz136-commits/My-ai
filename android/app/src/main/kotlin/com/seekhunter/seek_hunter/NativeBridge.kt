@@ -4,11 +4,17 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.database.Cursor
 import android.net.Uri
-import android.provider.CalendarContract
-import io.flutter.plugin.common.MethodChannel
 import android.os.Handler
 import android.os.Looper
+import android.provider.CalendarContract
+import android.provider.ContactsContract
+import android.provider.Settings
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import io.flutter.plugin.common.MethodChannel
 import java.util.Calendar
 
 /**
@@ -17,6 +23,10 @@ import java.util.Calendar
  */
 object NativeBridge {
     const val CHANNEL = "seek_hunter/native"
+
+    /** Runtime permission popups-এর জন্য আসল Activity (MainActivity সেট করে)। */
+    @Volatile
+    var activity: android.app.Activity? = null
 
     fun register(messenger: io.flutter.embedding.engine.FlutterEngine) {
         io.flutter.plugin.common.MethodChannel(
@@ -53,23 +63,50 @@ object NativeBridge {
                     val a = SeekHunterAccessibilityService.instance
                     result.success(a?.collectScreenText() ?: "(accessibility off)")
                 }
-                "screen_tap" -> result.success(
-                    SeekHunterAccessibilityService.instance?.tap(
+                "screen_tap" -> {
+                    val ok = SeekHunterAccessibilityService.instance?.tap(
                         (call.argument<Number>("x") ?: 0f).toFloat(),
-                        (call.argument<Number>("y") ?: 0f).toFloat()) ?: false)
-                "screen_swipe" -> result.success(
-                    SeekHunterAccessibilityService.instance?.swipe(
+                        (call.argument<Number>("y") ?: 0f).toFloat()) ?: false
+                    resultAfterDelay(result, ok, 500)
+                }
+                "screen_swipe" -> {
+                    val ok = SeekHunterAccessibilityService.instance?.swipe(
                         (call.argument<Number>("x1") ?: 0f).toFloat(),
                         (call.argument<Number>("y1") ?: 0f).toFloat(),
                         (call.argument<Number>("x2") ?: 0f).toFloat(),
-                        (call.argument<Number>("y2") ?: 0f).toFloat()) ?: false)
-                "screen_type" -> result.success(
-                    SeekHunterAccessibilityService.instance?.typeText(
-                        call.argument<String>("text") ?: "") ?: false)
-                "screen_back" -> result.success(
-                    SeekHunterAccessibilityService.instance?.goBack() ?: false)
-                "screen_home" -> result.success(
-                    SeekHunterAccessibilityService.instance?.goHome() ?: false)
+                        (call.argument<Number>("y2") ?: 0f).toFloat()) ?: false
+                    resultAfterDelay(result, ok, 550)
+                }
+                "screen_type" -> {
+                    val ok = SeekHunterAccessibilityService.instance?.typeText(
+                        call.argument<String>("text") ?: "") ?: false
+                    // UI settle delay — multi-step screen task-এ পরের action আগে
+                    // পাঠালে স্ক্রিন আপডেট হওয়ার আগেই ট্যাপ হয়ে যায়।
+                    resultAfterDelay(result, if (ok) true else false, 500)
+                }
+                "screen_back" -> {
+                    val ok = SeekHunterAccessibilityService.instance?.goBack() ?: false
+                    resultAfterDelay(result, ok, 450)
+                }
+                "screen_home" -> {
+                    val ok = SeekHunterAccessibilityService.instance?.goHome() ?: false
+                    resultAfterDelay(result, ok, 450)
+                }
+                "permissions_status" -> result.success(permissionsStatus())
+                "request_permissions" -> requestPermissions(
+                    call.argument<List<String>>("permissions") ?: emptyList(), result)
+                "contacts_search" -> result.success(contactsSearch(
+                    call.argument<String>("query") ?: ""))
+                "open_accessibility_settings" -> {
+                    ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    result.success(true)
+                }
+                "open_notification_listener_settings" -> {
+                    ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    result.success(true)
+                }
                 "alarm_set" -> {
                     val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
                     val atMillis = call.argument<Number>("atMillis")?.toLong()
@@ -127,6 +164,10 @@ object NativeBridge {
                         "nativeLibDir" to ctx.applicationInfo.nativeLibraryDir
                     ))
                 }
+                "open_file" -> {
+                    result.success(openGeneratedFile(
+                        call.argument<String>("path") ?: ""))
+                }
                 "on_device_probe" -> {
                     result.success("ERROR: no native on-device engine is bundled in this build.")
                 }
@@ -164,6 +205,123 @@ object NativeBridge {
         }
     }
 }
+
+    /** UI settle delay-এর পরে result পাঠানো। */
+    private fun resultAfterDelay(result: MethodChannel.Result, value: Any, delayMs: Long) {
+        Handler(Looper.getMainLooper()).postDelayed({ result.success(value) }, delayMs)
+    }
+
+    /** তৈরি করা ফাইল সিস্টেম অ্যাপে (viewer) খোলা — FileProvider URI দিয়ে। */
+    private fun openGeneratedFile(path: String): Boolean {
+        val f = java.io.File(path)
+        if (!f.exists()) return false
+        return try {
+            val uri = androidx.core.content.FileProvider.getUriForFile(
+                SeekHunterApp.instance,
+                SeekHunterApp.instance.packageName + ".fileprovider", f)
+            val ext = f.extension.lowercase()
+            val mime = android.webkit.MimeTypeMap.getSingleton()
+                .getMimeTypeFromExtension(ext) ?: "application/octet-stream"
+            val intent = Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, mime)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                        Intent.FLAG_ACTIVITY_NEW_TASK)
+            SeekHunterApp.instance.startActivity(intent)
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    // ---- ফোন পারমিশন (আসল Android runtime popups) ----
+
+    private val permissionResultPending = mutableListOf<MethodChannel.Result>()
+
+    /** Dart-এ যে নামে পাঠানো হয় সেই নামেই আসল Android permission-এ ম্যাপ। */
+    private fun resolvePermission(name: String): String = when (name) {
+        "CALL_PHONE" -> android.Manifest.permission.CALL_PHONE
+        "READ_CONTACTS" -> android.Manifest.permission.READ_CONTACTS
+        "SEND_SMS" -> android.Manifest.permission.SEND_SMS
+        "READ_SMS" -> android.Manifest.permission.READ_SMS
+        "READ_CALENDAR" -> android.Manifest.permission.READ_CALENDAR
+        "WRITE_CALENDAR" -> android.Manifest.permission.WRITE_CALENDAR
+        "RECORD_AUDIO" -> android.Manifest.permission.RECORD_AUDIO
+        "POST_NOTIFICATIONS" -> "android.permission.POST_NOTIFICATIONS"
+        else -> "android.permission.$name"
+    }
+
+    private fun permissionsStatus(): Map<String, Boolean> {
+        val ctx = SeekHunterApp.instance
+        val names = listOf(
+            "CALL_PHONE", "READ_CONTACTS", "SEND_SMS", "READ_SMS",
+            "READ_CALENDAR", "WRITE_CALENDAR", "RECORD_AUDIO", "POST_NOTIFICATIONS")
+        return names.associateWith { n ->
+            ContextCompat.checkSelfPermission(
+                ctx, resolvePermission(n)) == PackageManager.PERMISSION_GRANTED
+        }
+    }
+
+    private fun requestPermissions(names: List<String>, result: MethodChannel.Result) {
+        val act = activity
+        if (act == null || act.isFinishing) {
+            result.success(permissionsStatus())
+            return
+        }
+        val toRequest = names.map { resolvePermission(it) }.filter {
+            ContextCompat.checkSelfPermission(act, it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (toRequest.isEmpty()) {
+            result.success(permissionsStatus())
+            return
+        }
+        permissionResultPending.add(result)
+        ActivityCompat.requestPermissions(act, toRequest.toTypedArray(), 4242)
+    }
+
+    /** MainActivity.onRequestPermissionsResult থেকে ডাকা হয়। */
+    fun onPermissionResult() {
+        val status = permissionsStatus()
+        while (permissionResultPending.isNotEmpty()) {
+            val r = permissionResultPending.removeAt(0)
+            runOnMain { r.success(status) }
+        }
+    }
+
+    /** ContactsContract দিয়ে নাম/নম্বর খোঁজা — "Call Abbu"-র জন্য। */
+    private fun contactsSearch(query: String): List<Map<String, String>> {
+        if (query.isBlank()) return emptyList()
+        val ctx = SeekHunterApp.instance
+        if (ContextCompat.checkSelfPermission(
+                ctx, android.Manifest.permission.READ_CONTACTS)
+            != PackageManager.PERMISSION_GRANTED) {
+            return listOf(mapOf("error" to "READ_CONTACTS permission not granted"))
+        }
+        val out = LinkedHashMap<String, Map<String, String>>()
+        val uri = ContactsContract.CommonDataKinds.Phone.CONTENT_URI
+        val where = "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?"
+        try {
+            var cursor: Cursor? = null
+            try {
+                cursor = ctx.contentResolver.query(
+                    uri, arrayOf(
+                        ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                        ContactsContract.CommonDataKinds.Phone.NUMBER),
+                    where, arrayOf("%$query%"), null)
+                while (cursor?.moveToNext() == true && out.size < 10) {
+                    val name = cursor.getString(0) ?: continue
+                    val number = cursor.getString(1) ?: continue
+                    if (!out.containsKey(name)) {
+                        out[name] = mapOf("name" to name, "number" to number)
+                    }
+                }
+            } finally {
+                cursor?.close()
+            }
+        } catch (e: Exception) {
+            return listOf(mapOf("error" to (e.message ?: "contacts query failed")))
+        }
+        return out.values.toList()
+    }
 
 /** ছোট অ্যাপ্লিকেশন ক্লাস: context সব জায়গায় পাওয়ার জন্য। */
 class SeekHunterApp : android.app.Application() {

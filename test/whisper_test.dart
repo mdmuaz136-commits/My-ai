@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
@@ -136,5 +137,41 @@ void main() {
     expect(audio.existsSync(), isFalse);
 
     GroqWhisperClient.deleteRecording(audio.path);
+  });
+
+  test('transcribe sends language + Banglish-lock prompt when provided',
+      () async {
+    final tmp = Directory.systemTemp.createTempSync('whisper_test_lang');
+    addTearDown(() => tmp.deleteSync(recursive: true));
+    final audio = File('${tmp.path}/voice_bn.m4a')..writeAsBytesSync([1, 2]);
+
+    RequestOptions? captured;
+    final dio = Dio();
+    dio.httpClientAdapter = _FakeAdapter((options) {
+      captured = options;
+      final body = Uint8List.fromList(utf8.encode('{"text":"বাংলা লেখা"}'));
+      return Response<Uint8List>(
+        requestOptions: options,
+        statusCode: 200,
+        data: body,
+      );
+    });
+
+    final client = GroqWhisperClient(dio: dio);
+    final text = await client.transcribe(
+      audioPath: audio.path,
+      apiKey: 'gsk_x',
+      language: 'bn',
+      prompt: 'বাংলায় পরিষ্কারভাবে লিখুন।',
+    );
+
+    expect(text, 'বাংলা লেখা');
+    final form = captured!.data as FormData;
+    expect(form.fields.any((f) => f.key == 'language' && f.value == 'bn'),
+        isTrue);
+    expect(
+      form.fields.any((f) => f.key == 'prompt' && f.value.contains('বাংলায়')),
+      isTrue,
+    );
   });
 }

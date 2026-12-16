@@ -41,7 +41,7 @@ class Scheduler {
   Future<void> markRan(Task task) async {
     if (task.scheduleKind == 'once') {
       await (_db.update(_db.tasks)..where((t) => t.id.equals(task.id)))
-          .write(TasksCompanion(enabled: const Value(false), nextRunAt: const Value(null)));
+          .write(const TasksCompanion(enabled: Value(false), nextRunAt: Value(null)));
       return;
     }
     final next = nextRun(task.scheduleKind, task.scheduleSpec, DateTime.now());

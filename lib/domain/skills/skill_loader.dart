@@ -494,9 +494,10 @@ description: Research a topic on the web and produce a structured Bengali/Englis
         in folder.listSync(recursive: true).whereType<File>()) {
       final rel = p.relative(f.path, from: folder.path);
       if (p.basename(rel) == '.enabled.json') continue;
-      archive.add(ArchiveFile.bytes('$slug/$rel', f.readAsBytesSync()));
+      final bytes = f.readAsBytesSync();
+      archive.addFile(ArchiveFile('$slug/$rel', bytes.length, bytes));
     }
-    return ZipEncoder().encode(archive);
+    return ZipEncoder().encode(archive)!;
   }
 
   /// Enabled স্কিলের স্ক্রিপ্ট ফোল্ডার prefix — এগুলোর ভেতরের স্ক্রিপ্ট

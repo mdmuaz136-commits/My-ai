@@ -10,6 +10,9 @@ class AppConstants {
   static const String settingSoulPrompt = 'soul_prompt'; // M10: editable SOUL
   static const String settingDefaultModel = 'default_model'; // M3 fallback
 
+  /// UX upgrade: ভয়েস টাইপিং ভাষা — 'bn' (পরিষ্কার বাংলা লিপি) | 'en'।
+  static const String settingVoiceLanguage = 'voice_language';
+
   /// Upgrade 4: লোড করা অন-ডিভাইস .gguf মডেলের ফাইল-পাথ (খালি হলে বন্ধ)।
   static const String settingOnDeviceModel = 'ondevice_model_path';
 

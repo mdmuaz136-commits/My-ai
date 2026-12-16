@@ -43,12 +43,34 @@ class SeekHunterAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() {}
 
+    /**
+     * স্ক্রিনের structured UI নোড: প্রতিটি এলিমেন্টের text, contentDescription,
+     * clickable/editable ফ্ল্যাগ এবং center (x, y) coordinates — যাতে এজেন্ট
+     * সরাসরি screen_tap(x, y) কল করতে পারে।
+     */
     fun collectScreenText(limit: Int = 4000): String {
         val sb = StringBuilder()
         fun walk(node: AccessibilityNodeInfo?, depth: Int) {
             if (node == null || sb.length > limit) return
-            val text = node.text?.toString()?.trim()
-            if (!text.isNullOrEmpty()) sb.appendLine(text)
+            val text = node.text?.toString()?.trim().orEmpty()
+            val desc = node.contentDescription?.toString()?.trim().orEmpty()
+            val label = if (text.isNotEmpty()) text else desc
+            val interactive = node.isClickable || node.isEditable || node.isScrollable
+            if (label.isNotEmpty() || interactive) {
+                val b = node.boundsInScreen
+                val cx = b.centerX()
+                val cy = b.centerY()
+                val flags = buildString {
+                    if (node.isClickable) append("[tap $cx,$cy]")
+                    if (node.isEditable) append("[editable $cx,$cy]")
+                    if (node.isScrollable) append("[scrollable]")
+                }
+                if (flags.isNotEmpty()) {
+                    sb.appendLine("$label $flags")
+                } else if (label.isNotEmpty()) {
+                    sb.appendLine(label)
+                }
+            }
             for (i in 0 until node.childCount) walk(node.getChild(i), depth + 1)
         }
         walk(rootInActiveWindow, 0)
@@ -81,10 +103,37 @@ class SeekHunterAccessibilityService : AccessibilityService() {
     fun goBack(): Boolean = performGlobalAction(GLOBAL_ACTION_BACK)
     fun goHome(): Boolean = performGlobalAction(GLOBAL_ACTION_HOME)
 
+    /**
+     * অ্যাপ খোলা — package ID অথবা মানুষের বলা নাম ("whatsapp", "youtube",
+     * "chrome", "settings") দুটোই কাজ করে: ইনস্টলড অ্যাপের label-এর সাথে
+     * case-insensitive মিলিয়ে সঠিক package বের করা হয়।
+     */
     fun openApp(packageName: String): Boolean {
-        val intent = packageManager.getLaunchIntentForPackage(packageName) ?: return false
+        val resolved = resolveAppName(packageName) ?: return false
+        val intent = packageManager.getLaunchIntentForPackage(resolved) ?: return false
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         return try { startActivity(intent); true } catch (e: Exception) { false }
+    }
+
+    /** নাম → package ID রিসলভার (PackageManager.getInstalledApplications)। */
+    private fun resolveAppName(query: String): String? {
+        val q = query.trim()
+        if (q.isEmpty()) return null
+        if (q.contains('.')) {
+            // দেখতে আসল package ID-র মতো (যেমন com.whatsapp)।
+            if (packageManager.getLaunchIntentForPackage(q) != null) return q
+        }
+        val want = q.lowercase().removePrefix("open ").removePrefix("the ")
+        var best: Pair<String, Int>? = null
+        for (app in packageManager.getInstalledApplications(0)) {
+            val label = packageManager.getApplicationLabel(app).toString().lowercase()
+            if (label == want) return app.packageName
+            if (label.contains(want) || want.contains(label)) {
+                val score = if (label.startsWith(want)) 2 else 1
+                if (best == null || score > best.second) best = Pair(app.packageName, score)
+            }
+        }
+        return best?.first
     }
 
     fun isAccessibilityEnabled(): Boolean {

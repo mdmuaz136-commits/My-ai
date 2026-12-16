@@ -20,16 +20,19 @@ class GroqWhisperClient {
   static const String model = 'whisper-large-v3-turbo';
 
   /// সফল হলে স্বীকৃত টেক্সট; ব্যর্থ/অফলাইন/টাইমআউটে null (fallback সংকেত)।
+  /// [prompt] — Whisper-কে ভাষা/শৈলী ইঙ্গিত দেয় (বাংলা লিপি লক করতে কাজে লাগে)।
   Future<String?> transcribe({
     required String audioPath,
     required String apiKey,
     String? language,
+    String? prompt,
   }) async {
     try {
       final form = FormData.fromMap({
         'model': model,
         'response_format': 'json',
         if (language != null && language.isNotEmpty) 'language': language,
+        if (prompt != null && prompt.isNotEmpty) 'prompt': prompt,
         'file': await MultipartFile.fromFile(audioPath,
             filename: 'voice.m4a',
             contentType: DioMediaType('audio', 'mp4')),
