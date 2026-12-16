@@ -168,6 +168,10 @@ object NativeBridge {
                     result.success(openGeneratedFile(
                         call.argument<String>("path") ?: ""))
                 }
+                "save_image_to_gallery" -> {
+                    result.success(saveImageToGallery(
+                        call.argument<String>("path") ?: ""))
+                }
                 "on_device_probe" -> {
                     result.success("ERROR: no native on-device engine is bundled in this build.")
                 }
@@ -227,6 +231,42 @@ object NativeBridge {
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or
                         Intent.FLAG_ACTIVITY_NEW_TASK)
             SeekHunterApp.instance.startActivity(intent)
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /** Image Studio: ছবিটা MediaStore (phone gallery) তে সেভ করা — API 29+ সেফ। */
+    private fun saveImageToGallery(path: String): Boolean {
+        val f = java.io.File(path)
+        if (!f.exists()) return false
+        return try {
+            val ctx = SeekHunterApp.instance
+            val name = "SeekHunter_${System.currentTimeMillis()}.png"
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                val values = android.content.ContentValues().apply {
+                    put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, name)
+                    put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
+                    put(android.provider.MediaStore.Images.Media.RELATIVE_PATH,
+                        android.os.Environment.DIRECTORY_PICTURES + "/SeekHunter")
+                    put(android.provider.MediaStore.Images.Media.IS_PENDING, 1)
+                }
+                val uri = ctx.contentResolver.insert(
+                    android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                    ?: return false
+                ctx.contentResolver.openOutputStream(uri)?.use { out ->
+                    f.inputStream().use { it.copyTo(out) }
+                }
+                values.clear()
+                values.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0)
+                ctx.contentResolver.update(uri, values, null, null)
+            } else {
+                val dir = android.os.Environment.getExternalStoragePublicDirectory(
+                    android.os.Environment.DIRECTORY_PICTURES + "/SeekHunter")
+                if (!dir.exists()) dir.mkdirs()
+                f.copyTo(java.io.File(dir, name), overwrite = true)
+            }
             true
         } catch (e: Exception) {
             false

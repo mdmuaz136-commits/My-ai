@@ -13,6 +13,8 @@ import '../memory/memory_manager.dart';
 import '../../data/providers/provider_repository.dart';
 import '../providers/llm_client.dart';
 import '../tools/tool.dart';
+import '../tools/image_generate_tool.dart';
+import '../tools/deep_research_tool.dart';
 import '../skills/skill_loader.dart';
 import '../tools/file_tools.dart';
 import '../tools/file_generate.dart';
@@ -121,6 +123,10 @@ Future<String> _runSingleTask({
     ..register(SkillLoadTool(SkillLoader()));
   registerFileTools(registry);
     registry.register(FileGenerateTool());
+    registry.register(ImageGenerateTool(
+      freeFallbackEnabled: () => true,
+    ));
+    registry.register(DeepResearchTool());
 
   final memory = MemoryManager();
   final savedSoul = await db.getSetting(AppConstants.settingSoulPrompt);

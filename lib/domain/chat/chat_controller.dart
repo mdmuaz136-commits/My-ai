@@ -8,6 +8,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants.dart';
+import '../../core/settings/settings_controller.dart';
 import '../../core/error_messages.dart';
 import '../../data/db/database.dart';
 import '../../data/native/native_bridge.dart';
@@ -18,6 +19,8 @@ import '../providers/llm_client.dart';
 import '../tools/ask_user_tool.dart';
 import '../tools/file_tools.dart';
 import '../tools/file_generate.dart';
+import '../tools/image_generate_tool.dart';
+import '../tools/deep_research_tool.dart';
 import '../tools/tool.dart';
 import '../tools/web_tools.dart';
 import '../agent/agent_loop.dart';
@@ -44,6 +47,10 @@ class ChatMessageView {
     this.usage,
     this.error,
     this.generatedFilePath,
+    this.imagePath,
+    this.imagePrompt,
+    this.imageBackend,
+    this.researchOutput,
   });
 
   final int? id;
@@ -56,12 +63,24 @@ class ChatMessageView {
   /// file_generate টুল সফল হলে তৈরি ফাইলের পাথ — চ্যাটে "File Ready" কার্ড।
   final String? generatedFilePath;
 
+  /// image_generate সফল হলে ছবির পাথ — ইনলাইন ImageResultCard।
+  final String? imagePath;
+  final String? imagePrompt;
+  final String? imageBackend;
+
+  /// deep_research চলাকালীন/শেষে আউটপুট — ResearchProgressCard।
+  final String? researchOutput;
+
   ChatMessageView copyWith({
     String? content,
     bool? isStreaming,
     Usage? usage,
     String? error,
     String? generatedFilePath,
+    String? imagePath,
+    String? imagePrompt,
+    String? imageBackend,
+    String? researchOutput,
   }) {
     return ChatMessageView(
       id: id,
@@ -71,6 +90,10 @@ class ChatMessageView {
       usage: usage ?? this.usage,
       error: error ?? this.error,
       generatedFilePath: generatedFilePath ?? this.generatedFilePath,
+      imagePath: imagePath ?? this.imagePath,
+      imagePrompt: imagePrompt ?? this.imagePrompt,
+      imageBackend: imageBackend ?? this.imageBackend,
+      researchOutput: researchOutput ?? this.researchOutput,
     );
   }
 }
@@ -391,6 +414,19 @@ class ChatController extends AsyncNotifier<ChatState> {
                 if (match != null) {
                   _attachGeneratedFile(match.group(1)!);
                 }
+              }
+              // image_generate সফল হলে ইনলাইন প্রিভিউ কার্ড।
+              if (ev.call.name == 'image_generate' && !ev.isError) {
+                final m = RegExp(r'IMAGE SAVED: (.+?) \((\d+) bytes\) \| backend: (\w+)')
+                    .firstMatch(ev.output);
+                if (m != null) {
+                  _attachImage(m.group(1)!, m.group(3)!,
+                      (ev.call.arguments['prompt'] ?? '').toString());
+                }
+              }
+              // deep_research-এর লাইভ ৪-ধাপ প্রগ্রেস কার্ড।
+              if (ev.call.name == 'deep_research') {
+                _attachResearchProgress(ev.output);
               }
             case AgentUsage():
               usage = ev.usage;
@@ -736,7 +772,48 @@ class ChatController extends AsyncNotifier<ChatState> {
     registerFileTools(registry);
     registry.register(FileGenerateTool());
     registerPhoneTools(registry);
+    registry.register(ImageGenerateTool(
+      geminiKeyProvider: () => _keyForHost('generativelanguage.googleapis.com'),
+      openaiKeyProvider: () => _keyForHost('api.openai.com'),
+      freeFallbackEnabled: () =>
+          ref.read(settingsControllerProvider).valueOrNull?.imageFreeFallback ?? true,
+    ));
+    registry.register(DeepResearchTool(
+      llm: _researchLlm,
+    ));
     return registry;
+  }
+
+  /// একটা host-এর সাথে ম্যাচ করা প্রথম প্রোভাইডারের API key।
+  Future<String?> _keyForHost(String host) async {
+    try {
+      final repo = ref.read(providerRepositoryProvider);
+      final rows = await repo.listProviders();
+      for (final row in rows) {
+        if (!row.baseUrl.toLowerCase().contains(host)) continue;
+        final withKey = await repo.loadProvider(row.id);
+        if (withKey?.apiKey.isNotEmpty == true) return withKey!.apiKey;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /// deep_research-এর ভেতরের LLM কল (decomposition + synthesis)।
+  Future<String> _researchLlm(String prompt) async {
+    final candidates = await _clientCandidates(null);
+    if (candidates.isEmpty) {
+      throw Exception('No active model configured for research synthesis');
+    }
+    final client = candidates.first.$1;
+    final buffer = StringBuffer();
+    await for (final ev in client.streamChat(
+      messages: [LlmMessage(role: 'user', content: prompt)],
+      options: const LlmOptions(maxTokens: 2048),
+    )) {
+      if (ev is TextDelta) buffer.write(ev.delta);
+      if (ev is ErrorEvent) throw Exception(ev.message);
+    }
+    return buffer.toString();
   }
 
   Future<String?> _githubPat() =>
@@ -766,6 +843,31 @@ class ChatController extends AsyncNotifier<ChatState> {
       final copy = List<ChatMessageView>.from(msgs);
       copy[copy.length - 1] =
           copy.last.copyWith(generatedFilePath: path);
+      return copy;
+    });
+  }
+
+  /// image_generate সফল হলে শেষ assistant মেসেজে ছবির কার্ড জুড়ে দেয়।
+  void _attachImage(String path, String backend, String prompt) {
+    _mutateMessages((msgs) {
+      if (msgs.isEmpty || msgs.last.role != 'assistant') return msgs;
+      final copy = List<ChatMessageView>.from(msgs);
+      copy[copy.length - 1] = copy.last.copyWith(
+        imagePath: path,
+        imageBackend: backend,
+        imagePrompt: prompt,
+      );
+      return copy;
+    });
+  }
+
+  /// deep_research-এর স্টেজ লাইনগুলো শেষ assistant মেসেজে জুড়ে দেয়।
+  void _attachResearchProgress(String output) {
+    _mutateMessages((msgs) {
+      if (msgs.isEmpty || msgs.last.role != 'assistant') return msgs;
+      final copy = List<ChatMessageView>.from(msgs);
+      copy[copy.length - 1] =
+          copy.last.copyWith(researchOutput: output);
       return copy;
     });
   }

@@ -13,6 +13,7 @@ class AppSettings {
     this.onboarded = false,
     this.appLock = false,
     this.voiceLanguage = 'bn',
+    this.imageFreeFallback = true,
   });
 
   final String language; // 'bn' | 'en' | 'system'
@@ -23,12 +24,16 @@ class AppSettings {
   /// ভয়েস টাইপিং ভাষা: 'bn' = সবসময় পরিষ্কার বাংলা লিপি, 'en' = English।
   final String voiceLanguage;
 
+  /// Image Studio: কী-লেস Pollinations fallback চালু থাকবে কি না।
+  final bool imageFreeFallback;
+
   AppSettings copyWith({
     String? language,
     String? theme,
     bool? onboarded,
     bool? appLock,
     String? voiceLanguage,
+    bool? imageFreeFallback,
   }) {
     return AppSettings(
       language: language ?? this.language,
@@ -36,6 +41,7 @@ class AppSettings {
       onboarded: onboarded ?? this.onboarded,
       appLock: appLock ?? this.appLock,
       voiceLanguage: voiceLanguage ?? this.voiceLanguage,
+      imageFreeFallback: imageFreeFallback ?? this.imageFreeFallback,
     );
   }
 }
@@ -49,6 +55,7 @@ class SettingsController extends AsyncNotifier<AppSettings> {
     final onboarded = await db.getSetting(AppConstants.settingOnboarded);
     final lock = await db.getSetting(AppConstants.settingAppLock);
     final voiceLang = await db.getSetting(AppConstants.settingVoiceLanguage);
+    final imageFree = await db.getSetting(AppConstants.settingImageFreeFallback);
 
     return AppSettings(
       language: lang ?? 'system',
@@ -56,6 +63,7 @@ class SettingsController extends AsyncNotifier<AppSettings> {
       onboarded: onboarded == 'true',
       appLock: lock == 'true',
       voiceLanguage: voiceLang ?? 'bn',
+      imageFreeFallback: imageFree != 'false',
     );
   }
 
@@ -75,6 +83,11 @@ class SettingsController extends AsyncNotifier<AppSettings> {
       AppConstants.settingVoiceLanguage,
       value,
       (s) => s.copyWith(voiceLanguage: value));
+
+  Future<void> setImageFreeFallback(bool enabled) => _save(
+      AppConstants.settingImageFreeFallback,
+      enabled ? 'true' : 'false',
+      (s) => s.copyWith(imageFreeFallback: enabled));
 
   Future<void> _save(
     String key,

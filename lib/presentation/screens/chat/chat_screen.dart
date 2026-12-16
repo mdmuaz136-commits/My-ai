@@ -18,6 +18,8 @@ import '../../../domain/agent/agent_loop.dart' show ApprovalRequest;
 import '../../../domain/agent/permission_gate.dart' show AutonomyMode;
 import '../../../core/settings/settings_controller.dart';
 import '../../../domain/chat/chat_controller.dart';
+import '../../widgets/image_result_card.dart';
+import '../../widgets/research_progress_card.dart';
 import '../../../domain/skills/skill_loader.dart';
 
 /// আসল চ্যাট স্ক্রিন: বাবল-ছাড়া স্ট্রিমিং, প্ল্যান কার্ড, টুল চিপ,
@@ -262,6 +264,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           onRegenerate: m.role == 'assistant' && !chat.busy
               ? () => ref.read(chatControllerProvider.notifier).regenerate()
               : null,
+          onSendPrompt: chat.busy
+              ? null
+              : (p) => ref.read(chatControllerProvider.notifier).send(p),
         ),
     ];
     return ListView(
@@ -713,10 +718,13 @@ class _ActivityBlock extends StatelessWidget {
 
 /// এক মেসেজ-ব্লক: বাবল নেই, পুরো প্রস্থে।
 class _MessageBlock extends StatelessWidget {
-  const _MessageBlock({required this.message, this.onRegenerate});
+  const _MessageBlock({required this.message, this.onRegenerate, this.onSendPrompt});
 
   final ChatMessageView message;
   final VoidCallback? onRegenerate;
+
+  /// ImageResultCard-এর "Regenerate" — একই প্রম্পট নতুন মেসেজ হিসেবে পাঠায়।
+  final void Function(String prompt)? onSendPrompt;
 
   @override
   Widget build(BuildContext context) {
@@ -754,6 +762,21 @@ class _MessageBlock extends StatelessWidget {
           if (message.generatedFilePath != null) ...[
             const SizedBox(height: 10),
             _FileReadyCard(path: message.generatedFilePath!),
+          ],
+          if (message.researchOutput != null) ...[
+            const SizedBox(height: 8),
+            ResearchProgressCard.fromOutput(message.researchOutput!),
+          ],
+          if (message.imagePath != null) ...[
+            const SizedBox(height: 8),
+            ImageResultCard(
+              imagePath: message.imagePath!,
+              prompt: message.imagePrompt,
+              backend: message.imageBackend,
+              onRegenerate: onSendPrompt == null
+                  ? null
+                  : (prompt) => onSendPrompt!(prompt),
+            ),
           ],
         ],
       ),

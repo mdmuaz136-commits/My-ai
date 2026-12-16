@@ -60,6 +60,14 @@ class SettingsScreen extends ConsumerWidget {
                 Navigator.pushNamed(context, ProvidersScreen.routeName),
           ),
           const PhonePermissionsPanel(),
+          SwitchListTile(
+            secondary: const Icon(Icons.image_outlined),
+            title: const Text('Free image fallback (Pollinations)'),
+            subtitle: const Text(
+                'Generate images without an API key when no paid image backend is available'),
+            value: settings?.imageFreeFallback ?? true,
+            onChanged: (v) => notifier.setImageFreeFallback(v),
+          ),
           ListTile(
             leading: const Icon(Icons.backup_outlined),
             title: Text(l.settingsData),

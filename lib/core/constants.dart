@@ -12,6 +12,7 @@ class AppConstants {
 
   /// UX upgrade: ভয়েস টাইপিং ভাষা — 'bn' (পরিষ্কার বাংলা লিপি) | 'en'।
   static const String settingVoiceLanguage = 'voice_language';
+  static const String settingImageFreeFallback = 'image_free_fallback';
 
   /// Upgrade 4: লোড করা অন-ডিভাইস .gguf মডেলের ফাইল-পাথ (খালি হলে বন্ধ)।
   static const String settingOnDeviceModel = 'ondevice_model_path';

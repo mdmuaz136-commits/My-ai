@@ -104,6 +104,10 @@ class NativeBridge {
   Future<bool> openFile(String path) async =>
       await _call('open_file', {'path': path}) == true;
 
+  /// Image Studio: জেনারেট হওয়া ছবি phone gallery (MediaStore) তে সেভ।
+  Future<bool> saveImageToGallery(String path) async =>
+      await _call('save_image_to_gallery', {'path': path}) == true;
+
   Future<Map<String, String>?> sandboxInfo() async {
     final v = await _call('sandbox_info', {});
     if (v is Map) {
