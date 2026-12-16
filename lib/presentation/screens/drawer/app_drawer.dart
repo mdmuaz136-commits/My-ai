@@ -5,6 +5,7 @@ import '../../../core/settings/settings_controller.dart';
 import '../../../domain/chat/chat_controller.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../data/db/database.dart';
+import '../../../domain/projects/project_repository.dart';
 import '../library/library_screen.dart';
 import '../settings/settings_screen.dart';
 import '../tasks/tasks_screen.dart';
@@ -125,27 +126,18 @@ class AppDrawer extends ConsumerWidget {
                     ),
                   );
                 }
-                return Column(
-                  children: [
-                    for (final chat in chats.take(20))
-                      ListTile(
-                        dense: true,
-                        leading: const Icon(Icons.chat_bubble_outline,
-                            size: 18),
-                        title: Text(
-                          chat.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        onTap: () {
-                          // চ্যাট খোলা — নির্বাচিত চ্যাট লোড।
-                          ref
-                              .read(chatControllerProvider.notifier)
-                              .openChat(chat.id);
-                          Navigator.pop(context);
-                        },
-                      ),
-                  ],
+                return FutureBuilder<List<Project>>(
+                  future: ProjectRepository(db).list(),
+                  builder: (context, projSnap) {
+                    final projects = projSnap.data ?? const <Project>[];
+                    return _groupedHistory(
+                      context,
+                      ref,
+                      chats: chats.take(30).toList(),
+                      projects: projects,
+                      cs: cs,
+                    );
+                  },
                 );
               },
             ),
@@ -154,4 +146,80 @@ class AppDrawer extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// হিস্টরি প্রজেক্ট-ভিত্তিক গ্রুপ করে — pure ফাংশন, ইউনিট-টেস্টযোগ্য।
+List<(String, List<Chat>)> groupChatsByProject(
+  List<Project> projects,
+  List<Chat> chats,
+) {
+  final out = <(String, List<Chat>)>[];
+  final remaining = List<Chat>.from(chats);
+  for (final proj in projects) {
+    final inProject =
+        remaining.where((c) => c.projectId == proj.id).toList();
+    if (inProject.isNotEmpty) {
+      out.add((proj.name, inProject));
+      for (final c in inProject) {
+        remaining.remove(c);
+      }
+    }
+  }
+  if (remaining.isNotEmpty) out.add(('Recent', remaining));
+  return out;
+}
+
+Widget _groupedHistory(
+  BuildContext context,
+  WidgetRef ref, {
+  required List<Chat> chats,
+  required List<Project> projects,
+  required ColorScheme cs,
+}) {
+  final groups = groupChatsByProject(projects, chats);
+  return Column(
+    children: [
+      for (final (name, groupChats) in groups) ...[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
+          child: Row(
+            children: [
+              Icon(
+                name == 'Recent'
+                    ? Icons.history
+                    : Icons.folder_outlined,
+                size: 14,
+                color: cs.onSurfaceVariant,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: cs.onSurfaceVariant,
+                      ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        for (final chat in groupChats.take(10))
+          ListTile(
+            dense: true,
+            leading: const Icon(Icons.chat_bubble_outline, size: 18),
+            title: Text(
+              chat.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            onTap: () {
+              ref.read(chatControllerProvider.notifier).openChat(chat.id);
+              Navigator.pop(context);
+            },
+          ),
+      ],
+    ],
+  );
 }

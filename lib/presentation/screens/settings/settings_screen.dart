@@ -68,6 +68,7 @@ class SettingsScreen extends ConsumerWidget {
             value: settings?.imageFreeFallback ?? true,
             onChanged: (v) => notifier.setImageFreeFallback(v),
           ),
+          const _UsageSection(),
           ListTile(
             leading: const Icon(Icons.backup_outlined),
             title: Text(l.settingsData),
@@ -255,6 +256,84 @@ class SettingsScreen extends ConsumerWidget {
           Text(label),
         ],
       ),
+    );
+  }
+}
+
+/// Token & cost usage — UsageLogs টেবিল থেকে মোট টোকেন, খরচ ও
+/// প্রতি-মডেল ভাগ দেখায় (M3: token/cost tracking)।
+class _UsageSection extends ConsumerWidget {
+  const _UsageSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final db = ref.watch(appDatabaseProvider);
+    return ExpansionTile(
+      leading: const Icon(Icons.query_stats_outlined),
+      title: const Text('Token & cost usage'),
+      subtitle: const Text('Total tokens and estimated cost so far'),
+      children: [
+        FutureBuilder<List<UsageLog>>(
+          future: db.select(db.usageLogs).get(),
+          builder: (context, snap) {
+            final rows = snap.data ?? const <UsageLog>[];
+            if (rows.isEmpty) {
+              return const Padding(
+                padding: EdgeInsets.all(16),
+                child: Text('No usage recorded yet.'),
+              );
+            }
+            final tokensIn =
+                rows.fold<int>(0, (n, r) => n + r.tokensIn);
+            final tokensOut =
+                rows.fold<int>(0, (n, r) => n + r.tokensOut);
+            final cost = rows.fold<double>(0, (n, r) => n + r.costUsd);
+            final byModel = <String, int>{};
+            for (final r in rows) {
+              byModel[r.modelRef] =
+                  (byModel[r.modelRef] ?? 0) + r.tokensIn + r.tokensOut;
+            }
+            final top = byModel.entries.toList()
+              ..sort((a, b) => b.value.compareTo(a.value));
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ListTile(
+                  dense: true,
+                  leading: const Icon(Icons.swap_vert, size: 18),
+                  title: const Text('Tokens in / out'),
+                  trailing: Text('$tokensIn / $tokensOut'),
+                ),
+                ListTile(
+                  dense: true,
+                  leading: const Icon(Icons.payments_outlined, size: 18),
+                  title: const Text('Estimated cost'),
+                  trailing: Text('\$${cost.toStringAsFixed(4)}'),
+                ),
+                ListTile(
+                  dense: true,
+                  leading: const Icon(Icons.chat_outlined, size: 18),
+                  title: const Text('Requests'),
+                  trailing: Text('${rows.length}'),
+                ),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
+                  child: Text('Top models by tokens',
+                      style: TextStyle(fontWeight: FontWeight.w600)),
+                ),
+                for (final e in top.take(5))
+                  ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.memory, size: 18),
+                    title: Text(e.key,
+                        maxLines: 1, overflow: TextOverflow.ellipsis),
+                    trailing: Text('${e.value} tokens'),
+                  ),
+              ],
+            );
+          },
+        ),
+      ],
     );
   }
 }

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.1+10 — Blueprint Parity: Research Export, Token/Cost Usage, Project-Grouped History
+
+### Added
+- **Research report export**: completed deep-research cards now show "Export PDF" and "Export Markdown" buttons; reports are saved to `Documents/SeekHunter/exports/` (shared shared PDF writer with bundled NotoSansBengali so Bengali reports render correctly) with one-tap Share
+- **Token & cost usage panel** (Settings): total tokens in/out, estimated cost, request count, and top-5 models by token consumption — surfaced from the UsageLogs table that was previously write-only
+- **Project-grouped chat history** (Drawer): chats belonging to a project now appear under the project's name header; everything else stays under "Recent" (pure, unit-tested grouping)
+
+### Fixed
+- `file_generate`'s styled-PDF writer extracted into a shared `writeStyledPdf` helper (reused by research export)
+
 ## 0.7.0+9 — Pro Chart Engine (Dual-Engine) + Natural Read-Aloud Player (Milestone C)
 
 ### Added

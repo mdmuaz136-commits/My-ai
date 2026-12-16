@@ -811,7 +811,8 @@ class _MessageBlock extends StatelessWidget {
           ],
           if (message.researchOutput != null) ...[
             const SizedBox(height: 8),
-            ResearchProgressCard.fromOutput(message.researchOutput!),
+            ResearchProgressCard.fromOutput(message.researchOutput!)
+                .copyWithReport(message.content),
           ],
           if (message.canvasPath != null) ...[
             const SizedBox(height: 8),

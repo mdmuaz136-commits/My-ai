@@ -74,7 +74,17 @@ class FileGenerateTool extends AgentTool {
         'Tell the user the file is ready to open or share.';
   }
 
-  Future<void> _writePdf(File file, String content, String? title) async {
+  Future<void> _writePdf(File file, String content, String? title) =>
+      writeStyledPdf(file, content, title: title);
+}
+
+/// শেয়ারড PDF রাইটার (file_generate ও research export দুজনেই ব্যবহার করে) —
+/// NotoSansBengali বান্ডেল ফন্ট, তাই বাংলা পিডিএফ পরিষ্কার রেন্ডার হয়।
+Future<File> writeStyledPdf(
+  File file,
+  String content, {
+  String? title,
+}) async {
     final doc = pw.Document();
     final fonts = await _loadFonts();
     final latin = fonts.$1;
@@ -113,12 +123,12 @@ class FileGenerateTool extends AgentTool {
     ));
 
     await file.writeAsBytes(await doc.save());
-  }
+    return file;
+}
 
-  Future<(pw.Font, pw.Font)> _loadFonts() async {
-    final latinData = await rootBundle.load('assets/fonts/Inter-Regular.ttf');
-    final bengaliData = await rootBundle
-        .load('assets/fonts/NotoSansBengali-Regular.ttf');
-    return (pw.Font.ttf(latinData), pw.Font.ttf(bengaliData));
-  }
+Future<(pw.Font, pw.Font)> _loadFonts() async {
+  final latinData = await rootBundle.load('assets/fonts/Inter-Regular.ttf');
+  final bengaliData = await rootBundle
+      .load('assets/fonts/NotoSansBengali-Regular.ttf');
+  return (pw.Font.ttf(latinData), pw.Font.ttf(bengaliData));
 }
