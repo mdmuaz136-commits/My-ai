@@ -17,6 +17,7 @@ import '../tools/image_generate_tool.dart';
 import '../tools/deep_research_tool.dart';
 import '../tools/canvas_tool.dart';
 import '../tools/youtube_tool.dart';
+import '../tools/chart_tool.dart';
 import '../skills/skill_loader.dart';
 import '../tools/file_tools.dart';
 import '../tools/file_generate.dart';
@@ -131,6 +132,7 @@ Future<String> _runSingleTask({
     registry.register(DeepResearchTool());
     registry.register(CanvasTool());
     registry.register(YoutubeTool());
+    registry.register(ChartTool());
 
   final memory = MemoryManager(db);
   final savedSoul = await db.getSetting(AppConstants.settingSoulPrompt);

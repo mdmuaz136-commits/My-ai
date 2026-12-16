@@ -1,7 +1,7 @@
 name: seek_hunter
 description: "Seek Hunter — personal, mobile-first AI agent app with a Hermes-style cognitive harness."
 publish_to: "none"
-version: 0.6.0+8
+version: 0.7.0+9
 
 environment:
   sdk: ">=3.4.0 <4.0.0"

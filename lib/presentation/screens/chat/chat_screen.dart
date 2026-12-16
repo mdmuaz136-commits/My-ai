@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -7,6 +8,9 @@ import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:speech_to_text/speech_to_text.dart';
+
+import '../../../domain/audio/tts_service.dart';
+import '../../../domain/tools/chart_tool.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme/app_colors.dart';
@@ -20,6 +24,8 @@ import '../../../core/settings/settings_controller.dart';
 import '../../../domain/chat/chat_controller.dart';
 import '../../widgets/image_result_card.dart';
 import '../../widgets/research_progress_card.dart';
+import '../../widgets/tts_player_bar.dart';
+import '../../widgets/chart_result_card.dart';
 import '../../widgets/browser_sheet.dart';
 import '../canvas/canvas_screen.dart';
 import '../../../domain/skills/skill_loader.dart';
@@ -50,6 +56,25 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   List<SkillInfo> _slashCommands = const [];
   bool _showSlash = false;
+
+  // Read-Aloud: ভাসমান প্লেয়ার সহ TTS সার্ভিস।
+  final TtsService _tts = TtsService();
+
+  void _listenTo(String content) {
+    showModalBottomSheet<void>(
+      context: context,
+      isDismissible: false,
+      enableDrag: false,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => TtsPlayerBar(
+        service: _tts,
+        onDismiss: () => Navigator.of(context).pop(),
+      ),
+    );
+    _tts.speakMarkdown(content);
+  }
 
   @override
   void initState() {
@@ -279,6 +304,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           onSendPrompt: chat.busy
               ? null
               : (p) => ref.read(chatControllerProvider.notifier).send(p),
+          onListen:
+              m.role == 'assistant' && m.content.isNotEmpty && !m.isStreaming
+                  ? _listenTo
+                  : null,
         ),
     ];
     return ListView(
@@ -730,10 +759,14 @@ class _ActivityBlock extends StatelessWidget {
 
 /// এক মেসেজ-ব্লক: বাবল নেই, পুরো প্রস্থে।
 class _MessageBlock extends StatelessWidget {
-  const _MessageBlock({required this.message, this.onRegenerate, this.onSendPrompt});
+  const _MessageBlock(
+      {required this.message, this.onRegenerate, this.onSendPrompt, this.onListen});
 
   final ChatMessageView message;
   final VoidCallback? onRegenerate;
+
+  /// 🔊 Listen — AI উত্তর পড়ে শোনানো (Read-Aloud)।
+  final void Function(String content)? onListen;
 
   /// ImageResultCard-এর "Regenerate" — একই প্রম্পট নতুন মেসেজ হিসেবে পাঠায়।
   final void Function(String prompt)? onSendPrompt;
@@ -763,6 +796,7 @@ class _MessageBlock extends StatelessWidget {
                 _MessageActions(
                   content: message.content,
                   onRegenerate: isUser ? null : onRegenerate,
+                  onListen: isUser ? null : onListen,
                 ),
             ],
           ),
@@ -802,6 +836,15 @@ class _MessageBlock extends StatelessWidget {
                   : (prompt) => onSendPrompt!(prompt),
             ),
           ],
+          if (message.chartPath != null) ...[
+            const SizedBox(height: 8),
+            ChartResultCard(
+              imagePath: message.chartPath!,
+              type: message.chartType ?? 'bar',
+              title: message.chartTitle ?? 'Chart',
+              dataTable: _parseChartTable(message.chartDataJson),
+            ),
+          ],
         ],
       ),
     );
@@ -809,6 +852,19 @@ class _MessageBlock extends StatelessWidget {
 }
 
 /// canvas আর্টিফ্যাক্টের "Open in Canvas" কার্ড — CanvasScreen খোলে।
+List<ChartSeries>? _parseChartTable(String? json) {
+  if (json == null || json.isEmpty) return null;
+  try {
+    final decoded = jsonDecode(json) as Map<String, dynamic>;
+    return [
+      for (final s in (decoded['series'] as List? ?? const []))
+        ChartSeries.fromJson((s as Map).cast<String, dynamic>()),
+    ];
+  } catch (_) {
+    return null;
+  }
+}
+
 class _CanvasCard extends StatelessWidget {
   const _CanvasCard({
     required this.artifactId,
@@ -966,10 +1022,13 @@ class _FileReadyCard extends StatelessWidget {
 /// মডেল পিকার চিপ।
 /// M3: মেসেজ অ্যাকশন — কপি, আর assistant উত্তরে regenerate।
 class _MessageActions extends StatelessWidget {
-  const _MessageActions({required this.content, this.onRegenerate});
+  const _MessageActions({required this.content, this.onRegenerate, this.onListen});
 
   final String content;
   final VoidCallback? onRegenerate;
+
+  /// 🔊 Listen — Read-Aloud চালু করে।
+  final void Function(String)? onListen;
 
   @override
   Widget build(BuildContext context) {
@@ -986,10 +1045,14 @@ class _MessageActions extends StatelessWidget {
           );
         } else if (v == 'regen') {
           onRegenerate?.call();
+        } else if (v == 'listen') {
+          onListen?.call(content);
         }
       },
       itemBuilder: (_) => [
         PopupMenuItem(value: 'copy', child: Text(l.msgCopy)),
+        if (onListen != null)
+          const PopupMenuItem(value: 'listen', child: Text('🔊 Listen')),
         if (onRegenerate != null)
           PopupMenuItem(value: 'regen', child: Text(l.msgRegenerate)),
       ],

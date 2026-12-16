@@ -24,6 +24,7 @@ import '../tools/deep_research_tool.dart';
 import '../tools/canvas_tool.dart';
 import '../tools/browser_tools.dart';
 import '../tools/youtube_tool.dart';
+import '../tools/chart_tool.dart';
 import '../tools/tool.dart';
 import '../tools/web_tools.dart';
 import '../agent/agent_loop.dart';
@@ -58,6 +59,10 @@ class ChatMessageView {
     this.canvasTitle,
     this.canvasPath,
     this.canvasVersion,
+    this.chartPath,
+    this.chartType,
+    this.chartTitle,
+    this.chartDataJson,
   });
 
   final int? id;
@@ -84,6 +89,12 @@ class ChatMessageView {
   final String? canvasPath;
   final int? canvasVersion;
 
+  /// chart_generate টুল সফল হলে — চ্যাটে ChartResultCard।
+  final String? chartPath;
+  final String? chartType;
+  final String? chartTitle;
+  final String? chartDataJson;
+
   ChatMessageView copyWith({
     String? content,
     bool? isStreaming,
@@ -98,6 +109,10 @@ class ChatMessageView {
     String? canvasTitle,
     String? canvasPath,
     int? canvasVersion,
+    String? chartPath,
+    String? chartType,
+    String? chartTitle,
+    String? chartDataJson,
   }) {
     return ChatMessageView(
       id: id,
@@ -115,6 +130,10 @@ class ChatMessageView {
       canvasTitle: canvasTitle ?? this.canvasTitle,
       canvasPath: canvasPath ?? this.canvasPath,
       canvasVersion: canvasVersion ?? this.canvasVersion,
+      chartPath: chartPath ?? this.chartPath,
+      chartType: chartType ?? this.chartType,
+      chartTitle: chartTitle ?? this.chartTitle,
+      chartDataJson: chartDataJson ?? this.chartDataJson,
     );
   }
 }
@@ -448,6 +467,16 @@ class ChatController extends AsyncNotifier<ChatState> {
               // deep_research-এর লাইভ ৪-ধাপ প্রগ্রেস কার্ড।
               if (ev.call.name == 'deep_research') {
                 _attachResearchProgress(ev.output);
+              }
+              // chart_generate সফল হলে ইনলাইন ChartResultCard।
+              if (ev.call.name == 'chart_generate' && !ev.isError) {
+                final m = RegExp(
+                        r'CHART SAVED: (.+?) \((\d+) bytes\) \| type: (\S+) \| title: (.+) \| engine:')
+                    .firstMatch(ev.output);
+                if (m != null) {
+                  _attachChart(m.group(1)!, m.group(3)!, m.group(4)!,
+                      jsonEncode(ev.call.arguments));
+                }
               }
               // canvas সফল হলে "Open in Canvas" কার্ড।
               if (ev.call.name == 'canvas' && !ev.isError) {
@@ -813,6 +842,7 @@ class ChatController extends AsyncNotifier<ChatState> {
     ));
     registry.register(CanvasTool());
     registry.register(YoutubeTool(llm: _researchLlm));
+    registry.register(ChartTool());
     registry.register(BrowserOpenTool());
     registry.register(BrowserOpenTool(inspectOnly: true));
     registry.register(BrowserActTool());
@@ -917,6 +947,22 @@ class ChatController extends AsyncNotifier<ChatState> {
         canvasTitle: title,
         canvasPath: path,
         canvasVersion: version,
+      );
+      return copy;
+    });
+  }
+
+  /// chart_generate সফল হলে শেষ assistant মেসেজে চার্ট কার্ড জুড়ে দেয়।
+  void _attachChart(
+      String path, String type, String title, String dataJson) {
+    _mutateMessages((msgs) {
+      if (msgs.isEmpty || msgs.last.role != 'assistant') return msgs;
+      final copy = List<ChatMessageView>.from(msgs);
+      copy[copy.length - 1] = copy.last.copyWith(
+        chartPath: path,
+        chartType: type,
+        chartTitle: title,
+        chartDataJson: dataJson,
       );
       return copy;
     });

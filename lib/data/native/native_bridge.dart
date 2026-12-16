@@ -108,6 +108,14 @@ class NativeBridge {
   Future<bool> saveImageToGallery(String path) async =>
       await _call('save_image_to_gallery', {'path': path}) == true;
 
+  /// Read-Aloud: একটি সেগমেন্ট বলা শেষ হলে (utterance complete) রিটার্ন করে।
+  Future<bool> ttsSpeak(String text, String lang, double speed) async =>
+      await _call('tts_speak', {'text': text, 'lang': lang, 'speed': speed}) ==
+      true;
+
+  /// Read-Aloud: চলমান স্পিচ থামানো।
+  Future<bool> ttsStop() async => await _call('tts_stop', {}) == true;
+
   Future<Map<String, String>?> sandboxInfo() async {
     final v = await _call('sandbox_info', {});
     if (v is Map) {

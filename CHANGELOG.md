@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.7.0+9 — Pro Chart Engine (Dual-Engine) + Natural Read-Aloud Player (Milestone C)
+
+### Added
+- **`chart_generate` tool — dual-engine data/chart generator**: `bar`, `grouped_bar`, `line`, `area`, `pie`, `donut`, `scatter` charts from `labels` + named `series`
+  - Engine 1: Python `matplotlib` inside the built-in proot Linux sandbox (publication-grade 220 DPI PNG, clean typography, external legends, light/dark theme matching, optional data labels)
+  - Engine 2: zero-dependency Flutter `CustomPainter` → `PictureRecorder` → PNG renderer — instant charts even offline or before the sandbox is installed; automatic fallback between engines
+  - Input validation with human-readable errors (type check, label/value count match, pie/donut single-series, grouped_bar 2+ series, NaN/Infinity rejection)
+- **Interactive chart card in chat**: full-screen pinch-to-zoom viewer, Save to Gallery (`Pictures/SeekHunter`), Share, and an expandable "View Data Table" toggle
+- **Natural Read-Aloud (Tool 6)**: 🔊 Listen action on every AI answer
+  - Smart markdown-to-speech pre-processor: strips headings/bold/links/URLs/tables, replaces code blocks with "Code block skipped."
+  - Auto language switching (`bn-BD` / `en-US`) per sentence via Bengali Unicode detection — Android `TextToSpeech` voice switches seamlessly mid-answer
+  - Floating mini-player bar: Play/Pause/Stop, speed cycling (0.75x / 1.0x / 1.25x / 1.5x), and sentence-level progress ("Sentence 3 of 24"); resume continues from the current sentence
+- **SOUL update**: agent guidance for `chart_generate`, browser tools and read-aloud-friendly answer structure
+
+### Fixed
+- Chart tool registry registered in both chat and scheduled background runs
+
 ## 0.6.0+8 — In-App WebView Browser Agent + Smart Tiered Memory
 
 ### Added

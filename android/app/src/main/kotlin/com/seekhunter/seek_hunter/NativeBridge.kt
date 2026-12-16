@@ -172,6 +172,16 @@ object NativeBridge {
                     result.success(saveImageToGallery(
                         call.argument<String>("path") ?: ""))
                 }
+                "tts_speak" -> {
+                    ttsSpeak(
+                        call.argument<String>("text") ?: "",
+                        call.argument<String>("lang") ?: "en-US",
+                        (call.argument<Double>("speed") ?: 1.0).toFloat(),
+                        result)
+                }
+                "tts_stop" -> {
+                    result.success(ttsStop())
+                }
                 "on_device_probe" -> {
                     result.success("ERROR: no native on-device engine is bundled in this build.")
                 }
@@ -360,6 +370,88 @@ object NativeBridge {
             return listOf(mapOf("error" to (e.message ?: "contacts query failed")))
         }
         return out.values.toList()
+    }
+
+    // ---- Read-Aloud (Tool 6): Android TextToSpeech, bn-BD/en-US auto switch ----
+
+    private var tts: android.speech.tts.TextToSpeech? = null
+
+    @Volatile
+    private var ttsReady = false
+
+    @Volatile
+    private var ttsPendingResult: MethodChannel.Result? = null
+
+    private fun completeTts(ok: Boolean) {
+        ttsPendingResult?.success(ok)
+        ttsPendingResult = null
+    }
+
+    private fun ttsSpeak(
+        text: String,
+        lang: String,
+        speed: Float,
+        result: MethodChannel.Result
+    ) {
+        if (!ttsReady) {
+            if (tts == null) {
+                tts = android.speech.tts.TextToSpeech(
+                    SeekHunterApp.instance
+                ) { status ->
+                    ttsReady = status == android.speech.tts.TextToSpeech.SUCCESS
+                    if (ttsReady) startSpeak(text, lang, speed, result)
+                    else result.success(false)
+                }
+            } else {
+                result.success(false)
+            }
+            return
+        }
+        startSpeak(text, lang, speed, result)
+    }
+
+    private fun startSpeak(
+        text: String,
+        lang: String,
+        speed: Float,
+        result: MethodChannel.Result
+    ) {
+        val engine = tts ?: return result.success(false)
+        try {
+            val locale = if (lang.startsWith("bn")) java.util.Locale("bn", "BD")
+            else java.util.Locale.US
+            val res = engine.setLanguage(locale)
+            if (res == android.speech.tts.TextToSpeech.LANG_MISSING_DATA ||
+                res == android.speech.tts.TextToSpeech.LANG_NOT_SUPPORTED) {
+                engine.setLanguage(java.util.Locale.US)
+            }
+            engine.setSpeechRate(speed)
+            engine.setOnUtteranceProgressListener(
+                object : android.speech.tts.UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String?) {}
+                    override fun onDone(utteranceId: String?) = completeTts(true)
+                    @Deprecated("Deprecated in Java")
+                    override fun onError(utteranceId: String?) = completeTts(false)
+                })
+            // Result রেখে দিই — onDone/onError-এ সম্পূর্ণ হবে (নন-ব্লকিং)।
+            ttsPendingResult = result
+            val spoken = engine.speak(
+                text, android.speech.tts.TextToSpeech.QUEUE_FLUSH,
+                android.os.Bundle.EMPTY, "seek_tts")
+            if (spoken < 0) completeTts(false)
+        } catch (e: Exception) {
+            completeTts(false)
+        }
+    }
+
+    private fun ttsStop(): Boolean {
+        return try {
+            tts?.stop()
+            completeTts(true)
+            true
+        } catch (e: Exception) {
+            false
+        }
     }
 }
 
