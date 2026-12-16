@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/db/database.dart';
 import '../../../data/providers/provider_repository.dart';
+import '../../widgets/provider_models_sheet.dart';
 
 /// প্রোভাইডার ম্যানেজমেন্ট স্ক্রিন — একদম সহজ ২-ফিল্ড Add Provider:
 /// শুধু Base URL আর API Key; নাম/format/মডেল সব স্বয়ংক্রিয়।
@@ -30,6 +31,7 @@ class ProvidersScreen extends ConsumerWidget {
                 leading: const Icon(Icons.cloud_outlined),
                 title: Text(p.name),
                 subtitle: Text('${p.apiFormat} · ${p.baseUrl}'),
+                onTap: () => showProviderModelsSheet(context, ref, p),
                 trailing: IconButton(
                   icon: const Icon(Icons.delete_outline),
                   onPressed: () async {
@@ -158,23 +160,22 @@ class ProvidersScreen extends ConsumerWidget {
         createdAt: DateTime.now(),
       );
 
-      var modelId = advanced?.modelOverride.text.trim() ?? '';
-      String? autoPicked;
-      if (modelId.isEmpty) {
-        autoPicked = await repo.autoSelectDefaultModel(row, apiKey);
-        modelId = autoPicked ?? 'default';
-      }
+      final result = await repo.testConnection(
+          row, apiKey, advanced?.modelOverride.text.trim() ?? '');
 
-      final error = await repo.testConnection(row, apiKey, modelId);
+      // /models 404 (কাস্টম প্রক্সি) হলেও ম্যানুয়াল মডেল দিয়ে সেভ থাকবে —
+      // তাই ব্যর্থ হলে প্রোভাইডারটা মুছে ফেলি যাতে ভুল entry না থাকে।
+      if (!result.ok) await repo.deleteProvider(id);
       ref.invalidate(providerListProvider);
       if (!context.mounted) return;
       Navigator.pop(context);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(error == null
+        content: Text(result.ok
             ? '✅ $name connected'
-                ' · ${autoPicked != null ? 'auto-selected' : 'default'} model:'
-                ' $modelId'
-            : '❌ $name — connection failed: $error'),
+                ' · ${result.models.length} models'
+                '${result.modelId != null ? ' · default: ${result.modelId}' : ''}'
+                '${result.notice != null ? '\nℹ️ ${result.notice}' : ''}'
+            : '❌ $name — ${result.error ?? 'connection failed'}'),
       ));
     } catch (e) {
       if (!context.mounted) return;

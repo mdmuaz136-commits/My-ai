@@ -640,7 +640,8 @@ class ChatController extends AsyncNotifier<ChatState> {
   }
 
   static final RegExp _retryable =
-      RegExp(r'429|5\d\d|timeout|timed out|connection|socket|unavailable|overloaded',
+      RegExp(r'40[24]|429|5\d\d|timeout|timed out|connection|socket|'
+          r'unavailable|overloaded|rate limit|quota|deprecated|terms',
           caseSensitive: false);
 
   static bool isRetryableError(String error) => _retryable.hasMatch(error);

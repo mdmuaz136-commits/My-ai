@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.7.2+11 — Future-Proof Provider & Model Architecture
+
+### Changed
+- **Zero hardcoded model names**: `testConnection` now verifies credentials via `GET /models` only (Gemini `/v1beta/models?key=`, Anthropic `/v1/models` with `x-api-key` + `anthropic-version`, OpenAI-compatible `/models` with Bearer) — no risky chat ping that fails on free-tier 429 / balance 402 / terms 400
+- **`GET /models` 200 → URL + key verified**: provider saved immediately, all fetched chat models stored, smart default model auto-picked and set globally
+- **Custom-proxy `/models` 404 handling**: provider still saves with a manual model ID instead of blocking (`ModelsEndpointUnavailable`)
+
+### Added
+- **Fully dynamic model scoring** (`pickBestChatModel`): tiered family/flash/pro scoring with version tiebreak — future models like `gemini-3.5-flash` are auto-picked; no static model lists anywhere
+- **Universal non-chat exclusion** extended: `orpheus`, `robotics`, `computer-use`, `preview-image` added to the dynamic deny regex
+- **Provider tap → live models bottom sheet** (`provider_models_sheet.dart`): tapping any provider shows its live fetched chat models; one tap switches the default model anytime (cached list shows instantly, then live refresh)
+- **In-chat "Switch Model" button**: model errors (404 / 400 / 429 / quota / deprecated) render a one-tap button that opens the current provider's models sheet
+- **Auto-fallback widened**: 404 / 400 / quota / deprecated errors now trigger retry on the next healthy model candidate
+
+### Fixed
+- Base URL normalization: trailing-slash strip, duplicate-slash collapse, `/v1/v1` collapse; OpenAI-compatible base auto-appends `/v1`
+
 ## 0.7.1+10 — Blueprint Parity: Research Export, Token/Cost Usage, Project-Grouped History
 
 ### Added

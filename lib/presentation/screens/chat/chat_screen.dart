@@ -16,7 +16,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../data/native/native_bridge.dart';
+import '../../../data/db/database.dart';
 import '../../../data/providers/provider_repository.dart';
+import '../../widgets/provider_models_sheet.dart';
 import '../../../data/voice/groq_whisper.dart';
 import '../../../domain/agent/agent_loop.dart' show ApprovalRequest;
 import '../../../domain/agent/permission_gate.dart' show AutonomyMode;
@@ -308,6 +310,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               m.role == 'assistant' && m.content.isNotEmpty && !m.isStreaming
                   ? _listenTo
                   : null,
+          onSwitchModel: m.role == 'assistant' && !chat.busy
+              ? _switchModel
+              : null,
         ),
     ];
     return ListView(
@@ -567,6 +572,26 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     });
   }
 
+  /// মডেল-এরর হলে বর্তমান প্রোভাইডারের লাইভ মডেল শীট খোলা — এক ট্যাপে
+  /// অন্য মডেল বেছে নেওয়া যায়।
+  Future<void> _switchModel() async {
+    try {
+      final list =
+          await ref.read(providerListProvider.future).timeout(const Duration(seconds: 5));
+      if (list.isEmpty || !mounted) return;
+      final chat = ref.read(chatControllerProvider).valueOrNull;
+      final currentProviderId = chat?.modelRef?.providerId;
+      ProviderConfig target = list.first;
+      for (final p in list) {
+        if (p.id == currentProviderId) {
+          target = p;
+          break;
+        }
+      }
+      await showProviderModelsSheet(context, ref, target);
+    } catch (_) {}
+  }
+
   void _insertText(String text) {
     final current = _controller.text;
     final merged = current.isEmpty ? text : '$current $text';
@@ -760,7 +785,11 @@ class _ActivityBlock extends StatelessWidget {
 /// এক মেসেজ-ব্লক: বাবল নেই, পুরো প্রস্থে।
 class _MessageBlock extends StatelessWidget {
   const _MessageBlock(
-      {required this.message, this.onRegenerate, this.onSendPrompt, this.onListen});
+      {required this.message,
+      this.onRegenerate,
+      this.onSendPrompt,
+      this.onListen,
+      this.onSwitchModel});
 
   final ChatMessageView message;
   final VoidCallback? onRegenerate;
@@ -770,6 +799,16 @@ class _MessageBlock extends StatelessWidget {
 
   /// ImageResultCard-এর "Regenerate" — একই প্রম্পট নতুন মেসেজ হিসেবে পাঠায়।
   final void Function(String prompt)? onSendPrompt;
+
+  /// "Switch Model" — মডেল 404/400/429 দিলে অন্য মডেলে এক ট্যাপে যাওয়া।
+  final VoidCallback? onSwitchModel;
+
+  /// এই মেসেজটি কি মডেল-সংক্রান্ত error (404/400/429)? তাহলে Switch Model
+  /// বাটন দেখানো হবে।
+  static final RegExp _modelError = RegExp(
+      r'404|400|429|model not found|rate limit|quota|insufficient|'
+      r'terms|deprecated|not found for api version',
+      caseSensitive: false);
 
   @override
   Widget build(BuildContext context) {
@@ -846,6 +885,21 @@ class _MessageBlock extends StatelessWidget {
               dataTable: _parseChartTable(message.chartDataJson),
             ),
           ],
+          if (!isUser &&
+              !message.isStreaming &&
+              onSwitchModel != null &&
+              _modelError.hasMatch(message.content))
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.swap_horiz, size: 16),
+                  label: const Text('Switch Model'),
+                  onPressed: onSwitchModel,
+                ),
+              ),
+            ),
         ],
       ),
     );
