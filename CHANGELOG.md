@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.4+13 — Linux Sandbox Symlink/Hardlink Extraction Fix
+
+### Fixed
+- **`proot error: execve("/bin/sh"): Exec format error` root-caused**: Alpine minirootfs relies on symlinks (`/bin/sh -> busybox`, `/lib/ld-musl-aarch64.so.1`) and hardlinks, which the previous `if (file.isFile)` tar loop wrote as empty files — the extractor now runs in two phases: regular files first, then real symlinks via `Link.createSync` (with copy fallback), hardlinks resolved by copying their target, and true empty files preserved
+- **Setup self-heals**: existing broken rootfs (symlinks stored as empty files from a previous failed setup) is detected via `verifyRootfs` (`/bin/busybox` + `/bin/sh` present and non-empty) and automatically wiped + re-extracted
+- **proot environment hardened**: `PROOT_TMP_DIR` now points to a pre-created writable `tmp/` inside the app sandbox dir, and `PROOT_NO_SECCOMP=1` is set so proot never fails on Android's read-only `/tmp` or seccomp filters
+- **DNS written on every setup**: `etc/resolv.conf` (`nameserver 8.8.8.8` + `1.1.1.1`) is refreshed even when the rootfs was already extracted, so `apk update && apk add` always has working DNS
+- Clear error message if the re-extracted rootfs still fails verification (storage hint)
+
+### Tests
+- New sandbox tests: synthetic alpine-style tar (dir + busybox + `/bin/sh` symlink + empty file) extracts as a real symlink; DNS config; rootfs verification edge cases
+
 ## 0.7.3+12 — Dynamic Gemini Image Model Resolution
 
 ### Fixed

@@ -111,18 +111,28 @@ class LinuxSandbox {
 
     // ---- 2) Alpine minirootfs ----
     final rootfs = await rootfsPath();
-    if (!Directory('$rootfs/bin').existsSync()) {
+    final rootfsOk = Directory('$rootfs/bin').existsSync() &&
+        verifyRootfs(rootfs);
+    if (!rootfsOk) {
+      // আগের ভাঙা extraction থাকলে (symlink না হওয়া empty ফাইল) মুছে
+      // নতুন করে extract করি — verify না পাস করলে proot চলবেই না।
+      if (Directory(rootfs).existsSync()) {
+        onProgress('extract', null, 'Removing broken rootfs…');
+        Directory(rootfs).deleteSync(recursive: true);
+      }
       final tarPath = '${dir.path}/rootfs.tar.gz';
       await _download(kAlpineRootfsUrl, tarPath, 'rootfs', onProgress);
       onProgress('extract', null, 'Extracting rootfs…');
-      await _extractTarGz(tarPath, rootfs, onProgress);
+      await extractTarGz(tarPath, rootfs, onProgress);
       File(tarPath).deleteSync();
       await _chmod(rootfs, '755');
-      // DNS — ভেতরের apk/wget যেন নেটওয়ার্ক পায়।
-      File('$rootfs/etc/resolv.conf')
-        ..createSync(recursive: true)
-        ..writeAsStringSync('nameserver 8.8.8.8\nnameserver 1.1.1.1\n');
+      if (!verifyRootfs(rootfs)) {
+        throw Exception(
+            'Rootfs extraction incomplete — /bin/busybox or /bin/sh missing. '
+            'Free up storage and retry setup.');
+      }
     }
+    writeDnsConfig(rootfs);
     onProgress('rootfs', 1.0, 'Alpine rootfs ready');
 
     // ---- 3) প্যাকেজ ইনস্টল (নেটওয়ার্ক লাগে) ----
@@ -161,13 +171,16 @@ class LinuxSandbox {
       guestWorkingDir: guestWorkingDir,
       shellCommand: command,
     );
+    final tmpDir = Directory('${(await sandboxDir()).path}/tmp');
+    if (!tmpDir.existsSync()) tmpDir.createSync(recursive: true);
     final process = await Process.start(
       await prootPath(),
       args,
       environment: {
         'PATH': '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin',
         'HOME': '/root',
-        'PROOT_TMP_DIR': '${(await sandboxDir()).path}/tmp',
+        'PROOT_TMP_DIR': tmpDir.path,
+        'PROOT_NO_SECCOMP': '1',
         'TMPDIR': '/tmp',
       },
     );
@@ -222,7 +235,12 @@ class LinuxSandbox {
     );
   }
 
-  Future<void> _extractTarGz(
+  /// tar.gz extraction — **symlink, hardlink ও execute permission সহ**।
+  /// দুই-ফেজে চলে: প্রথমে সব content-ওয়ালা regular ফাইল, তারপর symlink
+  /// (`Link.createSync`), hardlink (target থেকে copy) আর খালি ফাইল।
+  /// Alpine minirootfs প্রায় সব কিছু symlink (/bin/sh -> busybox) —
+  /// এগুলো empty ফাইল হিসেবে লেখা হলে proot `Exec format error` দেয়।
+  Future<void> extractTarGz(
       String tarPath, String dest, SandboxProgress onProgress) async {
     final dir = Directory(dest);
     if (!dir.existsSync()) dir.createSync(recursive: true);
@@ -230,12 +248,17 @@ class LinuxSandbox {
     final tarBytes = GZipDecoder().decodeBytes(gzBytes);
     final archive = TarDecoder().decodeBytes(tarBytes);
     var count = 0;
+
+    // Phase 1: regular files with content + directories.
+    final deferred = <ArchiveFile>[];
     for (final entry in archive) {
       final name = entry.name;
       // নিরাপত্তা: path traversal ব্লক।
-      if (name.contains('..')) continue;
+      if (name.contains('..') && !name.startsWith('./')) continue;
       final outPath = '$dest/$name';
-      if (entry.isFile) {
+      if (!entry.isFile) {
+        Directory(outPath).createSync(recursive: true);
+      } else if (entry.isFile && entry.size > 0) {
         final f = File(outPath);
         f.createSync(recursive: true);
         await f.writeAsBytes(entry.content as List<int>);
@@ -244,10 +267,67 @@ class LinuxSandbox {
           onProgress('extract', null, 'Extracted $count files…');
         }
       } else {
-        Directory(outPath).createSync(recursive: true);
+        deferred.add(entry);
+      }
+    }
+
+    // Phase 2: symlinks, hardlinks, empty files.
+    for (final entry in deferred) {
+      final name = entry.name;
+      if (name.contains('..') && !name.startsWith('./')) continue;
+      final outPath = '$dest/$name';
+      if (entry.isSymbolicLink && entry.nameOfLinkedFile.isNotEmpty) {
+        // আগের ভাঙা extraction-এ ওই জায়গায় empty ফাইল থাকতে পারে —
+        // symlink বসানোর আগে মুছে ফেলি।
+        final stale = Link(outPath);
+        if (stale.existsSync()) stale.deleteSync();
+        if (File(outPath).existsSync()) File(outPath).deleteSync();
+        try {
+          await Link(outPath)
+              .create(entry.nameOfLinkedFile, recursive: true);
+          count++;
+        } catch (_) {
+          // symlink ব্যর্থ হলে copy fallback (Alpine-এ খুবই বিরল)।
+          final resolved =
+              _resolveWithin(dest, entry.nameOfLinkedFile, name);
+          if (resolved != null && File(resolved).existsSync()) {
+            final f = File(outPath);
+            f.createSync(recursive: true);
+            await f.copy(resolved).then((c) => c.path);
+            count++;
+          }
+        }
+      } else if (entry.nameOfLinkedFile.isNotEmpty) {
+        // tar hardlink (TYPE_LINK): target ফাইল থেকে copy করি।
+        final resolved = _resolveWithin(dest, entry.nameOfLinkedFile, name);
+        if (resolved != null && File(resolved).existsSync()) {
+          final f = File(outPath);
+          f.createSync(recursive: true);
+          await File(resolved).copy(outPath);
+          count++;
+        }
+      } else {
+        // সত্যিকারের খালি regular ফাইল।
+        final f = File(outPath);
+        f.createSync(recursive: true);
+        count++;
+      }
+      if (count % 500 == 0) {
+        onProgress('extract', null, 'Extracted $count entries…');
       }
     }
     onProgress('extract', 1.0, 'Extracted $count files');
+  }
+
+  /// hardlink/symlink fallback copy-র জন্য link target rootfs-এর ভেতরে
+  /// resolve করে; বাইরে বেরোলে null।
+  String? _resolveWithin(String dest, String target, String fromName) {
+    final fromDir = File('$dest/$fromName').parent.path;
+    final normalized = Uri.file('$fromDir/').resolveUri(Uri.file(target));
+    final resolved = Uri.file('$dest/').resolveUri(normalized).toFilePath();
+    final root = Uri.file('$dest/').toFilePath();
+    if (!resolved.startsWith(root)) return null;
+    return resolved;
   }
 
   Future<void> _chmod(String path, String mode) async {
@@ -267,6 +347,24 @@ class _LooseDecoder extends StreamTransformerBase<List<int>, String> {
   @override
   Stream<String> bind(Stream<List<int>> stream) =>
       stream.map((bytes) => String.fromCharCodes(bytes));
+}
+
+/// rootfs সঠিকভাবে extract হয়েছে কি না — `/bin/busybox` আর `/bin/sh`
+/// (symlink সহ) আছে এবং readable কি না।
+bool verifyRootfs(String rootfsPath) {
+  final busybox = File('$rootfsPath/bin/busybox');
+  final sh = File('$rootfsPath/bin/sh');
+  return busybox.existsSync() &&
+      busybox.lengthSync() > 0 &&
+      sh.existsSync() &&
+      sh.lengthSync() > 0;
+}
+
+/// rootfs-এর ভেতরে DNS কনফিগ — ভেতরের apk/wget যেন নেটওয়ার্ক পায়।
+void writeDnsConfig(String rootfsPath) {
+  File('$rootfsPath/etc/resolv.conf')
+    ..createSync(recursive: true)
+    ..writeAsStringSync('nameserver 8.8.8.8\nnameserver 1.1.1.1\n');
 }
 
 final linuxSandboxProvider = Provider<LinuxSandbox>((ref) => LinuxSandbox());
