@@ -21,6 +21,8 @@ import '../tools/file_tools.dart';
 import '../tools/file_generate.dart';
 import '../tools/image_generate_tool.dart';
 import '../tools/deep_research_tool.dart';
+import '../tools/canvas_tool.dart';
+import '../tools/youtube_tool.dart';
 import '../tools/tool.dart';
 import '../tools/web_tools.dart';
 import '../agent/agent_loop.dart';
@@ -51,6 +53,10 @@ class ChatMessageView {
     this.imagePrompt,
     this.imageBackend,
     this.researchOutput,
+    this.canvasId,
+    this.canvasTitle,
+    this.canvasPath,
+    this.canvasVersion,
   });
 
   final int? id;
@@ -71,6 +77,12 @@ class ChatMessageView {
   /// deep_research চলাকালীন/শেষে আউটপুট — ResearchProgressCard।
   final String? researchOutput;
 
+  /// canvas টুল সফল হলে — "Open in Canvas" কার্ড।
+  final String? canvasId;
+  final String? canvasTitle;
+  final String? canvasPath;
+  final int? canvasVersion;
+
   ChatMessageView copyWith({
     String? content,
     bool? isStreaming,
@@ -81,6 +93,10 @@ class ChatMessageView {
     String? imagePrompt,
     String? imageBackend,
     String? researchOutput,
+    String? canvasId,
+    String? canvasTitle,
+    String? canvasPath,
+    int? canvasVersion,
   }) {
     return ChatMessageView(
       id: id,
@@ -94,6 +110,10 @@ class ChatMessageView {
       imagePrompt: imagePrompt ?? this.imagePrompt,
       imageBackend: imageBackend ?? this.imageBackend,
       researchOutput: researchOutput ?? this.researchOutput,
+      canvasId: canvasId ?? this.canvasId,
+      canvasTitle: canvasTitle ?? this.canvasTitle,
+      canvasPath: canvasPath ?? this.canvasPath,
+      canvasVersion: canvasVersion ?? this.canvasVersion,
     );
   }
 }
@@ -427,6 +447,15 @@ class ChatController extends AsyncNotifier<ChatState> {
               // deep_research-এর লাইভ ৪-ধাপ প্রগ্রেস কার্ড।
               if (ev.call.name == 'deep_research') {
                 _attachResearchProgress(ev.output);
+              }
+              // canvas সফল হলে "Open in Canvas" কার্ড।
+              if (ev.call.name == 'canvas' && !ev.isError) {
+                final m = RegExp(r'CANVAS ARTIFACT: (\S+) v(\d+) (\S+) \| title: (.+)')
+                    .firstMatch(ev.output);
+                if (m != null) {
+                  _attachCanvas(m.group(1)!, m.group(4)!, m.group(3)!,
+                      int.tryParse(m.group(2)!) ?? 1);
+                }
               }
             case AgentUsage():
               usage = ev.usage;
@@ -781,6 +810,8 @@ class ChatController extends AsyncNotifier<ChatState> {
     registry.register(DeepResearchTool(
       llm: _researchLlm,
     ));
+    registry.register(CanvasTool());
+    registry.register(YoutubeTool(llm: _researchLlm));
     return registry;
   }
 
@@ -868,6 +899,21 @@ class ChatController extends AsyncNotifier<ChatState> {
       final copy = List<ChatMessageView>.from(msgs);
       copy[copy.length - 1] =
           copy.last.copyWith(researchOutput: output);
+      return copy;
+    });
+  }
+
+  /// canvas টুলের আর্টিফ্যাক্ট শেষ assistant মেসেজে জুড়ে দেয়।
+  void _attachCanvas(String id, String title, String path, int version) {
+    _mutateMessages((msgs) {
+      if (msgs.isEmpty || msgs.last.role != 'assistant') return msgs;
+      final copy = List<ChatMessageView>.from(msgs);
+      copy[copy.length - 1] = copy.last.copyWith(
+        canvasId: id,
+        canvasTitle: title,
+        canvasPath: path,
+        canvasVersion: version,
+      );
       return copy;
     });
   }

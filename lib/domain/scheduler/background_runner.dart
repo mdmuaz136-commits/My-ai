@@ -15,6 +15,8 @@ import '../providers/llm_client.dart';
 import '../tools/tool.dart';
 import '../tools/image_generate_tool.dart';
 import '../tools/deep_research_tool.dart';
+import '../tools/canvas_tool.dart';
+import '../tools/youtube_tool.dart';
 import '../skills/skill_loader.dart';
 import '../tools/file_tools.dart';
 import '../tools/file_generate.dart';
@@ -127,6 +129,8 @@ Future<String> _runSingleTask({
       freeFallbackEnabled: () => true,
     ));
     registry.register(DeepResearchTool());
+    registry.register(CanvasTool());
+    registry.register(YoutubeTool());
 
   final memory = MemoryManager();
   final savedSoul = await db.getSetting(AppConstants.settingSoulPrompt);

@@ -48,6 +48,9 @@ dependencies:
   # Upgrade 4: real on-device GGUF inference (llama.cpp, Android native build)
   fllama: ^0.0.1
 
+  # Milestone B: Canvas — live HTML/CSS/JS artifact preview
+  webview_flutter: ^4.13.0
+
   # M8: scheduled/background task runs + local notifications
   workmanager: ^0.10.10
   flutter_local_notifications: ^17.2.3

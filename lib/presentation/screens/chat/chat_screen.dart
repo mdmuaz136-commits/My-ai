@@ -20,6 +20,7 @@ import '../../../core/settings/settings_controller.dart';
 import '../../../domain/chat/chat_controller.dart';
 import '../../widgets/image_result_card.dart';
 import '../../widgets/research_progress_card.dart';
+import '../canvas/canvas_screen.dart';
 import '../../../domain/skills/skill_loader.dart';
 
 /// আসল চ্যাট স্ক্রিন: বাবল-ছাড়া স্ট্রিমিং, প্ল্যান কার্ড, টুল চিপ,
@@ -767,6 +768,18 @@ class _MessageBlock extends StatelessWidget {
             const SizedBox(height: 8),
             ResearchProgressCard.fromOutput(message.researchOutput!),
           ],
+          if (message.canvasPath != null) ...[
+            const SizedBox(height: 8),
+            _CanvasCard(
+              artifactId: message.canvasId!,
+              title: message.canvasTitle ?? 'Artifact',
+              path: message.canvasPath!,
+              version: message.canvasVersion ?? 1,
+              onEditRequest: onSendPrompt == null
+                  ? (msg) {}
+                  : (msg) => onSendPrompt!(msg),
+            ),
+          ],
           if (message.imagePath != null) ...[
             const SizedBox(height: 8),
             ImageResultCard(
@@ -778,6 +791,80 @@ class _MessageBlock extends StatelessWidget {
                   : (prompt) => onSendPrompt!(prompt),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// canvas আর্টিফ্যাক্টের "Open in Canvas" কার্ড — CanvasScreen খোলে।
+class _CanvasCard extends StatelessWidget {
+  const _CanvasCard({
+    required this.artifactId,
+    required this.title,
+    required this.path,
+    required this.version,
+    required this.onEditRequest,
+  });
+
+  final String artifactId;
+  final String title;
+  final String path;
+  final int version;
+  final void Function(String message) onEditRequest;
+
+  /// <base>/.seekhunter/canvas/<id>/vN.html → <base>
+  String get _baseDir {
+    final marker = '/.seekhunter/canvas/';
+    final i = path.indexOf(marker);
+    return i == -1 ? Directory(path).parent.parent.path : path.substring(0, i);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.web_asset, size: 26),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall),
+                Text('Live artifact • v$version',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.outline)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          FilledButton.tonal(
+            onPressed: () {
+              final file = File(path);
+              final html =
+                  file.existsSync() ? file.readAsStringSync() : '';
+              CanvasScreen.open(
+                context,
+                artifactId: artifactId,
+                title: title,
+                html: html,
+                baseDir: _baseDir,
+                onEditRequest: onEditRequest,
+              );
+            },
+            child: const Text('Open'),
+          ),
         ],
       ),
     );
