@@ -22,6 +22,7 @@ import '../tools/file_generate.dart';
 import '../tools/image_generate_tool.dart';
 import '../tools/deep_research_tool.dart';
 import '../tools/canvas_tool.dart';
+import '../tools/browser_tools.dart';
 import '../tools/youtube_tool.dart';
 import '../tools/tool.dart';
 import '../tools/web_tools.dart';
@@ -358,7 +359,7 @@ class ChatController extends AsyncNotifier<ChatState> {
       }
 
       final registry = _buildRegistry();
-      final memory = MemoryManager();
+      final memory = MemoryManager(ref.read(appDatabaseProvider));
       final skills = SkillLoader();
       final prompt = assemblePrompt(
         now: DateTime.now(),
@@ -794,8 +795,8 @@ class ChatController extends AsyncNotifier<ChatState> {
       ..register(TerminalRunTool())
       ..register(GitTool(patProvider: _githubPat))
       ..register(GithubTool(patProvider: _githubPat))
-      ..register(MemoryReadTool(MemoryManager()))
-      ..register(MemoryWriteTool(MemoryManager()))
+      ..register(MemoryReadTool(MemoryManager(ref.read(appDatabaseProvider))))
+      ..register(MemoryWriteTool(MemoryManager(ref.read(appDatabaseProvider))))
       ..register(SkillLoadTool(SkillLoader()))
       ..register(ScheduleTaskTool(Scheduler(ref.read(appDatabaseProvider))));
     registerFileTools(registry);
@@ -812,6 +813,9 @@ class ChatController extends AsyncNotifier<ChatState> {
     ));
     registry.register(CanvasTool());
     registry.register(YoutubeTool(llm: _researchLlm));
+    registry.register(BrowserOpenTool());
+    registry.register(BrowserOpenTool(inspectOnly: true));
+    registry.register(BrowserActTool());
     return registry;
   }
 

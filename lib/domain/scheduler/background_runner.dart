@@ -120,8 +120,8 @@ Future<String> _runSingleTask({
     ..register(TerminalRunTool())
     ..register(GitTool(patProvider: () async => null))
     ..register(GithubTool(patProvider: () async => null))
-    ..register(MemoryReadTool(MemoryManager()))
-    ..register(MemoryWriteTool(MemoryManager()))
+    ..register(MemoryReadTool(MemoryManager(db)))
+    ..register(MemoryWriteTool(MemoryManager(db)))
     ..register(SkillLoadTool(SkillLoader()));
   registerFileTools(registry);
     registry.register(FileGenerateTool());
@@ -132,7 +132,7 @@ Future<String> _runSingleTask({
     registry.register(CanvasTool());
     registry.register(YoutubeTool());
 
-  final memory = MemoryManager();
+  final memory = MemoryManager(db);
   final savedSoul = await db.getSetting(AppConstants.settingSoulPrompt);
   final assembled = assemblePrompt(
     now: DateTime.now(),

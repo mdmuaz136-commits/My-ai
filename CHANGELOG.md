@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.6.0+8 — In-App WebView Browser Agent + Smart Tiered Memory
+
+### Added
+- **In-app WebView browser agent** (`browser_open` / `browser_inspect` / `browser_act`): loads URLs in a headless in-app WebView, returns page title/final URL/clean readable text plus a numbered index of visible interactive elements with labels, hrefs and tap coordinates; actions: `click`, `type`, `scroll`, `go_back` with post-action re-inspection
+- **"View / Take Over" browser takeover**: when the agent needs approval for `browser_act` (clicking/typing), the permission sheet offers a live in-app browser sheet so manual login/CAPTCHA is possible, then control hands back to the agent
+- **Smart ranked & tiered memory** (DB schema v2): every memory now stores `title`, `category` (profile/preference/project/topic), `l0_index` (1-line), `l1_overview` (2-3 line gist), `l2_content` (full markdown), `importance` (1-5), `access_count`, `created_at`, `updated_at`; old v1 memories are migrated automatically and legacy markdown files are imported
+- **Hybrid memory ranking**: relevance (token overlap, Bengali + English) + importance + recency decay (30-day half-life style) + access frequency decide what enters the prompt; only the compact L0 index plus L1 overviews of the top matches are injected (token saver), and the agent loads full L2 via `memory_read` (by id or query) on demand
+- **Memory deduplication**: `<memory_save>` and `memory_write` merge into an existing memory (Jaccard title/L0 similarity) instead of creating duplicates; importance keeps the max
+- **Memory UI in Library**: category badges, 5-star importance, access count and last-used time per memory; tap to read full L2 content
+- **Markdown sync**: every memory is mirrored to a human-readable `memory-<id>.md` file
+
+### Fixed
+- `memory_read` no longer calls retrieval twice; `memory_write` schema updated to the tiered fields (`title`/`summary`/`content`/`category`/`importance`)
+
 ## 0.5.0+7 — Personal Phone Assistant, File Generation, Universal Provider Fix, Banglish Voice Fix
 
 ### Added

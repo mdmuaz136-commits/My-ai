@@ -31,13 +31,45 @@ class AppDatabase extends _$AppDatabase {
 
   // টেবিল বদলালে এই নম্বর বাড়াতে হবে এবং নিচে migration লিখতে হবে।
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onUpgrade: (m, from, to) async {
-          // M1: schemaVersion 1, এখনো কোনো upgrade পথ লাগেনি।
-          // ভবিষ্যতে from == 1 && to >= 2 টাইপ ধাপ এখানে যোগ হবে।
+          // v2: Memories টেবিল পুরোনো (title/filePath) স্কিমা থেকে tiered
+          // স্কিমায় গেল। পুরোনো markdown ফাইলের কনটেন্ট l2Content হিসেবে আমদানি হয়।
+          if (from < 2) {
+            final legacy = <(String, String)>[];
+            try {
+              final rows = await customSelect(
+                'SELECT title, file_path FROM memories',
+              ).get();
+              for (final row in rows) {
+                final title = row.data['title']?.toString() ?? '';
+                final filePath = row.data['file_path']?.toString() ?? '';
+                var content = '';
+                if (filePath.isNotEmpty && File(filePath).existsSync()) {
+                  content = File(filePath).readAsStringSync();
+                }
+                if (content.isEmpty) content = title;
+                legacy.add((title, content));
+              }
+            } catch (_) {
+              // পুরোনো টেবিল/ফাইল না থাকলে সমস্যা নেই — খালি নিয়েই এগোই।
+            }
+            await m.deleteTable('memories');
+            await m.createTable(memories);
+            for (final (title, content) in legacy) {
+              await into(memories).insert(
+                MemoriesCompanion.insert(
+                  title: title,
+                  l0Index: title,
+                  l1Overview: Value(''),
+                  l2Content: content,
+                ),
+              );
+            }
+          }
         },
       );
 

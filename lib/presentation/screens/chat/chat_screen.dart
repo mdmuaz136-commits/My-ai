@@ -20,6 +20,7 @@ import '../../../core/settings/settings_controller.dart';
 import '../../../domain/chat/chat_controller.dart';
 import '../../widgets/image_result_card.dart';
 import '../../widgets/research_progress_card.dart';
+import '../../widgets/browser_sheet.dart';
 import '../canvas/canvas_screen.dart';
 import '../../../domain/skills/skill_loader.dart';
 
@@ -152,6 +153,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 Text(request.reason,
                     style: Theme.of(context).textTheme.bodySmall),
                 const SizedBox(height: 16),
+                if (request.toolName == 'browser_act') ...[
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.open_in_browser, size: 18),
+                    label: const Text('View / Take Over browser'),
+                    onPressed: () {
+                      BrowserSheet.show(sheetContext);
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 Row(
                   children: [
                     Expanded(

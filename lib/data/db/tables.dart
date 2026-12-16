@@ -77,13 +77,20 @@ class UsageLogs extends Table {
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 }
 
-/// মেমরি নোটের মেটাডেটা (M6)। আসল markdown ফাইল ডিস্কে থাকবে।
+/// স্মার্ট মেমরি (tiered): প্রতিটি মেমরিতে ৩ স্তরের কনটেন্ট থাকে —
+/// l0Index (১ লাইনের index), l1Overview (২–৩ লাইনের gist), l2Content (পুরো markdown)।
+/// র‍্যাঙ্কিংয়ের জন্য category/importance/accessCount মেটাডেটাও রাখা হয়।
 class Memories extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get title => text()();
-  TextColumn get filePath => text()();
-  BoolColumn get enabled => boolean().withDefault(const Constant(true))();
+  TextColumn get category => text().withDefault(const Constant('topic'))();
+  TextColumn get l0Index => text()();
+  TextColumn get l1Overview => text().withDefault(const Constant(''))();
+  TextColumn get l2Content => text()();
+  IntColumn get importance => integer().withDefault(const Constant(3))();
+  IntColumn get accessCount => integer().withDefault(const Constant(0))();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
 }
 
 /// স্কিলের মেটাডেটা (M6)। আসল SKILL.md ফাইল ডিস্কে থাকবে।

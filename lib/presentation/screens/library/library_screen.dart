@@ -296,15 +296,16 @@ class _SkillsTabState extends ConsumerState<_SkillsTab> {
   }
 }
 
-class _MemoryTab extends StatefulWidget {
+class _MemoryTab extends ConsumerStatefulWidget {
   const _MemoryTab();
 
   @override
-  State<_MemoryTab> createState() => _MemoryTabState();
+  ConsumerState<_MemoryTab> createState() => _MemoryTabState();
 }
 
-class _MemoryTabState extends State<_MemoryTab> {
-  late Future<List<dynamic>> _future;
+class _MemoryTabState extends ConsumerState<_MemoryTab> {
+  late Future<List<MemoryEntry>> _future;
+  bool _imported = false;
 
   @override
   void initState() {
@@ -313,44 +314,131 @@ class _MemoryTabState extends State<_MemoryTab> {
   }
 
   void _reload() {
-    _future = MemoryManager().files();
-    setState(() {});
+    final memory = MemoryManager(ref.read(appDatabaseProvider));
+    _future = () async {
+      if (!_imported) {
+        await memory.importLegacyMarkdown();
+        _imported = true;
+      }
+      return memory.list();
+    }();
+  }
+
+  String _categoryLabel(String c) {
+    switch (c) {
+      case 'profile':
+        return 'Profile';
+      case 'preference':
+        return 'Preference';
+      case 'project':
+        return 'Project';
+      default:
+        return 'Topic';
+    }
+  }
+
+  Color _categoryColor(String c) {
+    switch (c) {
+      case 'profile':
+        return AppColors.claudeTerracotta;
+      case 'preference':
+        return AppColors.success;
+      case 'project':
+        return AppColors.accentBlue;
+      default:
+        return AppColors.accentPurple;
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<List<dynamic>>(
+    return FutureBuilder<List<MemoryEntry>>(
       future: _future,
       builder: (context, snap) {
-        final files = snap.data ?? [];
+        final entries = snap.data ?? [];
+        final muted = Theme.of(context).colorScheme.onSurfaceVariant;
         return ListView(
           children: [
-            if (files.isEmpty)
+            if (entries.isEmpty)
               const Padding(
                 padding: EdgeInsets.all(20),
                 child: Text(
                     'No memories yet. As you use Seek Hunter, preferences and '
                     'facts will be saved here (never secrets).'),
               ),
-            for (final f in files)
-              ListTile(
-                leading: const Icon(Icons.psychology_outlined),
-                title: Text((f.path as String).split('/').last),
-                onTap: () => _viewFile(f.path as String),
-                trailing: IconButton(
-                  icon: const Icon(Icons.delete_outline),
-                  onPressed: () async {
-                    await MemoryManager().delete((f.path as String).split('/').last);
-                    _reload();
-                  },
+            for (final e in entries)
+              Card(
+                margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                child: ListTile(
+                  leading: const Icon(Icons.psychology_outlined),
+                  title: Text(
+                    e.l0.isEmpty ? e.title : e.l0,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: _categoryColor(e.category)
+                              .withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          _categoryLabel(e.category),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: _categoryColor(e.category),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (var i = 1; i <= 5; i++)
+                            Icon(
+                              i <= e.importance
+                                  ? Icons.star
+                                  : Icons.star_border,
+                              size: 13,
+                              color:
+                                  i <= e.importance ? Colors.amber : muted,
+                            ),
+                        ],
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'used ${e.accessCount}x \u00b7 ${_timeAgo(e.updatedAt)}',
+                          style: TextStyle(fontSize: 11, color: muted),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                  onTap: () => _viewEntry(e),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.delete_outline),
+                    onPressed: () async {
+                      await MemoryManager(ref.read(appDatabaseProvider))
+                          .delete(e.id);
+                      _reload();
+                    },
+                  ),
                 ),
               ),
             ListTile(
-              leading: const Icon(Icons.delete_sweep_outlined,
-                  color: AppColors.danger),
+              leading: const Icon(
+                Icons.delete_sweep_outlined,
+                color: AppColors.danger,
+              ),
               title: const Text('Clear all memory'),
               onTap: () async {
-                await MemoryManager().clearAll();
+                await MemoryManager(ref.read(appDatabaseProvider)).clearAll();
                 _reload();
               },
             ),
@@ -360,14 +448,22 @@ class _MemoryTabState extends State<_MemoryTab> {
     );
   }
 
-  Future<void> _viewFile(String path) async {
-    final content = await MemoryManager().read(path.split('/').last);
+  String _timeAgo(DateTime t) {
+    final d = DateTime.now().difference(t);
+    if (d.inMinutes < 1) return 'just now';
+    if (d.inMinutes < 60) return '${d.inMinutes}m ago';
+    if (d.inHours < 24) return '${d.inHours}h ago';
+    return '${d.inDays}d ago';
+  }
+
+  Future<void> _viewEntry(MemoryEntry e) async {
+    await MemoryManager(ref.read(appDatabaseProvider)).readFull(e.id);
     if (!mounted) return;
     showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(path.split('/').last),
-        content: SingleChildScrollView(child: Text(content)),
+        title: Text(e.title),
+        content: SingleChildScrollView(child: Text(e.l2)),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context),

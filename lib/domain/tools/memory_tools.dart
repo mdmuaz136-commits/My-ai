@@ -6,7 +6,8 @@ import 'dart:io';
 import '../skills/skill_loader.dart';
 import 'tool.dart';
 
-/// memory_read / memory_write — স্থায়ী ব্যবহারকারী তথ্য (safe)।
+/// memory_read — হাইব্রিড র‍্যাঙ্ক করা মেমরি (safe)।
+/// `id` দিলে সেই মেমরির পুরো L2 কনটেন্ট, নাহলে কোয়েরি দিয়ে টায়ার্ড ফলাফল।
 class MemoryReadTool extends AgentTool {
   MemoryReadTool(this._memory);
   final MemoryManager _memory;
@@ -15,7 +16,8 @@ class MemoryReadTool extends AgentTool {
   String get name => 'memory_read';
   @override
   String get description =>
-      'Search long-term memory notes relevant to the current task.';
+      'Read long-term memory. Pass "id" for full details of one memory, '
+      'or "query" to search ranked memories (L0 index + top L1 overviews).';
   @override
   ToolPermission get permission => ToolPermission.safe;
 
@@ -23,16 +25,24 @@ class MemoryReadTool extends AgentTool {
   Map<String, dynamic> get parametersSchema => {
         'type': 'object',
         'properties': {
+          'id': {'type': 'integer', 'description': 'memory id from the index'},
           'query': {'type': 'string'},
         },
-        'required': ['query'],
       };
 
   @override
-  Future<String> run(Map<String, dynamic> args, ToolContext context) async =>
-      await _memory.retrieve(args['query'].toString()) == ''
-          ? '(no relevant memories)'
-          : await _memory.retrieve(args['query'].toString());
+  Future<String> run(Map<String, dynamic> args, ToolContext context) async {
+    final id = args['id'];
+    if (id is int || (id is String && int.tryParse(id) != null)) {
+      final full =
+          await _memory.readFull(id is int ? id : int.parse(id as String));
+      return full.isEmpty
+          ? '(no memory with that id)'
+          : '[MEMORY id=$id FULL]\n$full';
+    }
+    final result = await _memory.retrieve(args['query']?.toString() ?? '');
+    return result.isEmpty ? '(no relevant memories)' : result;
+  }
 }
 
 class MemoryWriteTool extends AgentTool {
@@ -43,7 +53,8 @@ class MemoryWriteTool extends AgentTool {
   String get name => 'memory_write';
   @override
   String get description =>
-      'Save a long-term user preference or fact to memory (never secrets).';
+      'Save a long-term user preference or fact to memory (never secrets). '
+      'Duplicates are merged automatically.';
   @override
   ToolPermission get permission => ToolPermission.ask;
 
@@ -51,18 +62,34 @@ class MemoryWriteTool extends AgentTool {
   Map<String, dynamic> get parametersSchema => {
         'type': 'object',
         'properties': {
-          'file': {'type': 'string', 'description': 'e.g. preferences, profile'},
-          'content': {'type': 'string'},
+          'title': {'type': 'string', 'description': 'short unique title'},
+          'summary': {
+            'type': 'string',
+            'description': '1-line L0 index / 2-3 line L1 overview'
+          },
+          'content': {'type': 'string', 'description': 'full markdown (L2)'},
+          'category': {
+            'type': 'string',
+            'description': 'profile | preference | project | topic'
+          },
+          'importance': {'type': 'integer', 'description': '1-5'},
         },
-        'required': ['file', 'content'],
+        'required': ['title', 'content'],
       };
 
   @override
   Future<String> run(Map<String, dynamic> args, ToolContext context) async {
-    final existing = await _memory.read(args['file'].toString());
-    await _memory.write(
-        args['file'].toString(), '$existing\n${args['content']}'.trim());
-    return 'Memory saved to ${args['file']}.md';
+    final id = await _memory.save(
+      title: args['title'].toString(),
+      l0: (args['summary'] ?? args['title']).toString(),
+      l1: args['summary']?.toString(),
+      l2Content: args['content'].toString(),
+      category: args['category']?.toString() ?? 'topic',
+      importance: args['importance'] is int
+          ? args['importance'] as int
+          : int.tryParse('${args['importance']}') ?? 3,
+    );
+    return 'Memory saved (id=$id, duplicates merged if any).';
   }
 }
 
@@ -106,8 +133,15 @@ Future<String> distillFromOutput(
 
   for (final m in result.memories) {
     if (!approveMemory) continue;
-    final existing = await memory.read('learned');
-    await memory.write('learned', '$existing\n- $m'.trim());
+    final note = m.note;
+    await memory.save(
+      title: note.length <= 60 ? note : note.substring(0, 60),
+      l0: note.length <= 100 ? note : '${note.substring(0, 100)}…',
+      l1: note,
+      l2Content: note,
+      category: 'preference',
+      importance: 3,
+    );
   }
   for (final s in result.skills) {
     final dir = await skills.dir();

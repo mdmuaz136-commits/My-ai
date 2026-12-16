@@ -2490,22 +2490,50 @@ class $MemoriesTable extends Memories with TableInfo<$MemoriesTable, Memory> {
   late final GeneratedColumn<String> title = GeneratedColumn<String>(
       'title', aliasedName, false,
       type: DriftSqlType.string, requiredDuringInsert: true);
-  static const VerificationMeta _filePathMeta =
-      const VerificationMeta('filePath');
+  static const VerificationMeta _categoryMeta =
+      const VerificationMeta('category');
   @override
-  late final GeneratedColumn<String> filePath = GeneratedColumn<String>(
-      'file_path', aliasedName, false,
-      type: DriftSqlType.string, requiredDuringInsert: true);
-  static const VerificationMeta _enabledMeta =
-      const VerificationMeta('enabled');
-  @override
-  late final GeneratedColumn<bool> enabled = GeneratedColumn<bool>(
-      'enabled', aliasedName, false,
-      type: DriftSqlType.bool,
+  late final GeneratedColumn<String> category = GeneratedColumn<String>(
+      'category', aliasedName, false,
+      type: DriftSqlType.string,
       requiredDuringInsert: false,
-      defaultConstraints:
-          GeneratedColumn.constraintIsAlways('CHECK ("enabled" IN (0, 1))'),
-      defaultValue: const Constant(true));
+      defaultValue: const Constant('topic'));
+  static const VerificationMeta _l0IndexMeta =
+      const VerificationMeta('l0Index');
+  @override
+  late final GeneratedColumn<String> l0Index = GeneratedColumn<String>(
+      'l0_index', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _l1OverviewMeta =
+      const VerificationMeta('l1Overview');
+  @override
+  late final GeneratedColumn<String> l1Overview = GeneratedColumn<String>(
+      'l1_overview', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
+  static const VerificationMeta _l2ContentMeta =
+      const VerificationMeta('l2Content');
+  @override
+  late final GeneratedColumn<String> l2Content = GeneratedColumn<String>(
+      'l2_content', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _importanceMeta =
+      const VerificationMeta('importance');
+  @override
+  late final GeneratedColumn<int> importance = GeneratedColumn<int>(
+      'importance', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(3));
+  static const VerificationMeta _accessCountMeta =
+      const VerificationMeta('accessCount');
+  @override
+  late final GeneratedColumn<int> accessCount = GeneratedColumn<int>(
+      'access_count', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
   static const VerificationMeta _createdAtMeta =
       const VerificationMeta('createdAt');
   @override
@@ -2514,9 +2542,27 @@ class $MemoriesTable extends Memories with TableInfo<$MemoriesTable, Memory> {
       type: DriftSqlType.dateTime,
       requiredDuringInsert: false,
       defaultValue: currentDateAndTime);
+  static const VerificationMeta _updatedAtMeta =
+      const VerificationMeta('updatedAt');
   @override
-  List<GeneratedColumn> get $columns =>
-      [id, title, filePath, enabled, createdAt];
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+      'updated_at', aliasedName, false,
+      type: DriftSqlType.dateTime,
+      requiredDuringInsert: false,
+      defaultValue: currentDateAndTime);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        title,
+        category,
+        l0Index,
+        l1Overview,
+        l2Content,
+        importance,
+        accessCount,
+        createdAt,
+        updatedAt
+      ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -2536,19 +2582,47 @@ class $MemoriesTable extends Memories with TableInfo<$MemoriesTable, Memory> {
     } else if (isInserting) {
       context.missing(_titleMeta);
     }
-    if (data.containsKey('file_path')) {
-      context.handle(_filePathMeta,
-          filePath.isAcceptableOrUnknown(data['file_path']!, _filePathMeta));
-    } else if (isInserting) {
-      context.missing(_filePathMeta);
+    if (data.containsKey('category')) {
+      context.handle(_categoryMeta,
+          category.isAcceptableOrUnknown(data['category']!, _categoryMeta));
     }
-    if (data.containsKey('enabled')) {
-      context.handle(_enabledMeta,
-          enabled.isAcceptableOrUnknown(data['enabled']!, _enabledMeta));
+    if (data.containsKey('l0_index')) {
+      context.handle(_l0IndexMeta,
+          l0Index.isAcceptableOrUnknown(data['l0_index']!, _l0IndexMeta));
+    } else if (isInserting) {
+      context.missing(_l0IndexMeta);
+    }
+    if (data.containsKey('l1_overview')) {
+      context.handle(
+          _l1OverviewMeta,
+          l1Overview.isAcceptableOrUnknown(
+              data['l1_overview']!, _l1OverviewMeta));
+    }
+    if (data.containsKey('l2_content')) {
+      context.handle(_l2ContentMeta,
+          l2Content.isAcceptableOrUnknown(data['l2_content']!, _l2ContentMeta));
+    } else if (isInserting) {
+      context.missing(_l2ContentMeta);
+    }
+    if (data.containsKey('importance')) {
+      context.handle(
+          _importanceMeta,
+          importance.isAcceptableOrUnknown(
+              data['importance']!, _importanceMeta));
+    }
+    if (data.containsKey('access_count')) {
+      context.handle(
+          _accessCountMeta,
+          accessCount.isAcceptableOrUnknown(
+              data['access_count']!, _accessCountMeta));
     }
     if (data.containsKey('created_at')) {
       context.handle(_createdAtMeta,
           createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(_updatedAtMeta,
+          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
     }
     return context;
   }
@@ -2563,12 +2637,22 @@ class $MemoriesTable extends Memories with TableInfo<$MemoriesTable, Memory> {
           .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
       title: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}title'])!,
-      filePath: attachedDatabase.typeMapping
-          .read(DriftSqlType.string, data['${effectivePrefix}file_path'])!,
-      enabled: attachedDatabase.typeMapping
-          .read(DriftSqlType.bool, data['${effectivePrefix}enabled'])!,
+      category: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}category'])!,
+      l0Index: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}l0_index'])!,
+      l1Overview: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}l1_overview'])!,
+      l2Content: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}l2_content'])!,
+      importance: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}importance'])!,
+      accessCount: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}access_count'])!,
       createdAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+      updatedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
     );
   }
 
@@ -2581,23 +2665,38 @@ class $MemoriesTable extends Memories with TableInfo<$MemoriesTable, Memory> {
 class Memory extends DataClass implements Insertable<Memory> {
   final int id;
   final String title;
-  final String filePath;
-  final bool enabled;
+  final String category;
+  final String l0Index;
+  final String l1Overview;
+  final String l2Content;
+  final int importance;
+  final int accessCount;
   final DateTime createdAt;
+  final DateTime updatedAt;
   const Memory(
       {required this.id,
       required this.title,
-      required this.filePath,
-      required this.enabled,
-      required this.createdAt});
+      required this.category,
+      required this.l0Index,
+      required this.l1Overview,
+      required this.l2Content,
+      required this.importance,
+      required this.accessCount,
+      required this.createdAt,
+      required this.updatedAt});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
     map['title'] = Variable<String>(title);
-    map['file_path'] = Variable<String>(filePath);
-    map['enabled'] = Variable<bool>(enabled);
+    map['category'] = Variable<String>(category);
+    map['l0_index'] = Variable<String>(l0Index);
+    map['l1_overview'] = Variable<String>(l1Overview);
+    map['l2_content'] = Variable<String>(l2Content);
+    map['importance'] = Variable<int>(importance);
+    map['access_count'] = Variable<int>(accessCount);
     map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
     return map;
   }
 
@@ -2605,9 +2704,14 @@ class Memory extends DataClass implements Insertable<Memory> {
     return MemoriesCompanion(
       id: Value(id),
       title: Value(title),
-      filePath: Value(filePath),
-      enabled: Value(enabled),
+      category: Value(category),
+      l0Index: Value(l0Index),
+      l1Overview: Value(l1Overview),
+      l2Content: Value(l2Content),
+      importance: Value(importance),
+      accessCount: Value(accessCount),
       createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
     );
   }
 
@@ -2617,9 +2721,14 @@ class Memory extends DataClass implements Insertable<Memory> {
     return Memory(
       id: serializer.fromJson<int>(json['id']),
       title: serializer.fromJson<String>(json['title']),
-      filePath: serializer.fromJson<String>(json['filePath']),
-      enabled: serializer.fromJson<bool>(json['enabled']),
+      category: serializer.fromJson<String>(json['category']),
+      l0Index: serializer.fromJson<String>(json['l0Index']),
+      l1Overview: serializer.fromJson<String>(json['l1Overview']),
+      l2Content: serializer.fromJson<String>(json['l2Content']),
+      importance: serializer.fromJson<int>(json['importance']),
+      accessCount: serializer.fromJson<int>(json['accessCount']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
   }
   @override
@@ -2628,32 +2737,55 @@ class Memory extends DataClass implements Insertable<Memory> {
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
       'title': serializer.toJson<String>(title),
-      'filePath': serializer.toJson<String>(filePath),
-      'enabled': serializer.toJson<bool>(enabled),
+      'category': serializer.toJson<String>(category),
+      'l0Index': serializer.toJson<String>(l0Index),
+      'l1Overview': serializer.toJson<String>(l1Overview),
+      'l2Content': serializer.toJson<String>(l2Content),
+      'importance': serializer.toJson<int>(importance),
+      'accessCount': serializer.toJson<int>(accessCount),
       'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
   }
 
   Memory copyWith(
           {int? id,
           String? title,
-          String? filePath,
-          bool? enabled,
-          DateTime? createdAt}) =>
+          String? category,
+          String? l0Index,
+          String? l1Overview,
+          String? l2Content,
+          int? importance,
+          int? accessCount,
+          DateTime? createdAt,
+          DateTime? updatedAt}) =>
       Memory(
         id: id ?? this.id,
         title: title ?? this.title,
-        filePath: filePath ?? this.filePath,
-        enabled: enabled ?? this.enabled,
+        category: category ?? this.category,
+        l0Index: l0Index ?? this.l0Index,
+        l1Overview: l1Overview ?? this.l1Overview,
+        l2Content: l2Content ?? this.l2Content,
+        importance: importance ?? this.importance,
+        accessCount: accessCount ?? this.accessCount,
         createdAt: createdAt ?? this.createdAt,
+        updatedAt: updatedAt ?? this.updatedAt,
       );
   Memory copyWithCompanion(MemoriesCompanion data) {
     return Memory(
       id: data.id.present ? data.id.value : this.id,
       title: data.title.present ? data.title.value : this.title,
-      filePath: data.filePath.present ? data.filePath.value : this.filePath,
-      enabled: data.enabled.present ? data.enabled.value : this.enabled,
+      category: data.category.present ? data.category.value : this.category,
+      l0Index: data.l0Index.present ? data.l0Index.value : this.l0Index,
+      l1Overview:
+          data.l1Overview.present ? data.l1Overview.value : this.l1Overview,
+      l2Content: data.l2Content.present ? data.l2Content.value : this.l2Content,
+      importance:
+          data.importance.present ? data.importance.value : this.importance,
+      accessCount:
+          data.accessCount.present ? data.accessCount.value : this.accessCount,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
   }
 
@@ -2662,75 +2794,122 @@ class Memory extends DataClass implements Insertable<Memory> {
     return (StringBuffer('Memory(')
           ..write('id: $id, ')
           ..write('title: $title, ')
-          ..write('filePath: $filePath, ')
-          ..write('enabled: $enabled, ')
-          ..write('createdAt: $createdAt')
+          ..write('category: $category, ')
+          ..write('l0Index: $l0Index, ')
+          ..write('l1Overview: $l1Overview, ')
+          ..write('l2Content: $l2Content, ')
+          ..write('importance: $importance, ')
+          ..write('accessCount: $accessCount, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, title, filePath, enabled, createdAt);
+  int get hashCode => Object.hash(id, title, category, l0Index, l1Overview,
+      l2Content, importance, accessCount, createdAt, updatedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is Memory &&
           other.id == this.id &&
           other.title == this.title &&
-          other.filePath == this.filePath &&
-          other.enabled == this.enabled &&
-          other.createdAt == this.createdAt);
+          other.category == this.category &&
+          other.l0Index == this.l0Index &&
+          other.l1Overview == this.l1Overview &&
+          other.l2Content == this.l2Content &&
+          other.importance == this.importance &&
+          other.accessCount == this.accessCount &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
 }
 
 class MemoriesCompanion extends UpdateCompanion<Memory> {
   final Value<int> id;
   final Value<String> title;
-  final Value<String> filePath;
-  final Value<bool> enabled;
+  final Value<String> category;
+  final Value<String> l0Index;
+  final Value<String> l1Overview;
+  final Value<String> l2Content;
+  final Value<int> importance;
+  final Value<int> accessCount;
   final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
   const MemoriesCompanion({
     this.id = const Value.absent(),
     this.title = const Value.absent(),
-    this.filePath = const Value.absent(),
-    this.enabled = const Value.absent(),
+    this.category = const Value.absent(),
+    this.l0Index = const Value.absent(),
+    this.l1Overview = const Value.absent(),
+    this.l2Content = const Value.absent(),
+    this.importance = const Value.absent(),
+    this.accessCount = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
   });
   MemoriesCompanion.insert({
     this.id = const Value.absent(),
     required String title,
-    required String filePath,
-    this.enabled = const Value.absent(),
+    this.category = const Value.absent(),
+    required String l0Index,
+    this.l1Overview = const Value.absent(),
+    required String l2Content,
+    this.importance = const Value.absent(),
+    this.accessCount = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
   })  : title = Value(title),
-        filePath = Value(filePath);
+        l0Index = Value(l0Index),
+        l2Content = Value(l2Content);
   static Insertable<Memory> custom({
     Expression<int>? id,
     Expression<String>? title,
-    Expression<String>? filePath,
-    Expression<bool>? enabled,
+    Expression<String>? category,
+    Expression<String>? l0Index,
+    Expression<String>? l1Overview,
+    Expression<String>? l2Content,
+    Expression<int>? importance,
+    Expression<int>? accessCount,
     Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (title != null) 'title': title,
-      if (filePath != null) 'file_path': filePath,
-      if (enabled != null) 'enabled': enabled,
+      if (category != null) 'category': category,
+      if (l0Index != null) 'l0_index': l0Index,
+      if (l1Overview != null) 'l1_overview': l1Overview,
+      if (l2Content != null) 'l2_content': l2Content,
+      if (importance != null) 'importance': importance,
+      if (accessCount != null) 'access_count': accessCount,
       if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
     });
   }
 
   MemoriesCompanion copyWith(
       {Value<int>? id,
       Value<String>? title,
-      Value<String>? filePath,
-      Value<bool>? enabled,
-      Value<DateTime>? createdAt}) {
+      Value<String>? category,
+      Value<String>? l0Index,
+      Value<String>? l1Overview,
+      Value<String>? l2Content,
+      Value<int>? importance,
+      Value<int>? accessCount,
+      Value<DateTime>? createdAt,
+      Value<DateTime>? updatedAt}) {
     return MemoriesCompanion(
       id: id ?? this.id,
       title: title ?? this.title,
-      filePath: filePath ?? this.filePath,
-      enabled: enabled ?? this.enabled,
+      category: category ?? this.category,
+      l0Index: l0Index ?? this.l0Index,
+      l1Overview: l1Overview ?? this.l1Overview,
+      l2Content: l2Content ?? this.l2Content,
+      importance: importance ?? this.importance,
+      accessCount: accessCount ?? this.accessCount,
       createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
     );
   }
 
@@ -2743,14 +2922,29 @@ class MemoriesCompanion extends UpdateCompanion<Memory> {
     if (title.present) {
       map['title'] = Variable<String>(title.value);
     }
-    if (filePath.present) {
-      map['file_path'] = Variable<String>(filePath.value);
+    if (category.present) {
+      map['category'] = Variable<String>(category.value);
     }
-    if (enabled.present) {
-      map['enabled'] = Variable<bool>(enabled.value);
+    if (l0Index.present) {
+      map['l0_index'] = Variable<String>(l0Index.value);
+    }
+    if (l1Overview.present) {
+      map['l1_overview'] = Variable<String>(l1Overview.value);
+    }
+    if (l2Content.present) {
+      map['l2_content'] = Variable<String>(l2Content.value);
+    }
+    if (importance.present) {
+      map['importance'] = Variable<int>(importance.value);
+    }
+    if (accessCount.present) {
+      map['access_count'] = Variable<int>(accessCount.value);
     }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
     }
     return map;
   }
@@ -2760,9 +2954,14 @@ class MemoriesCompanion extends UpdateCompanion<Memory> {
     return (StringBuffer('MemoriesCompanion(')
           ..write('id: $id, ')
           ..write('title: $title, ')
-          ..write('filePath: $filePath, ')
-          ..write('enabled: $enabled, ')
-          ..write('createdAt: $createdAt')
+          ..write('category: $category, ')
+          ..write('l0Index: $l0Index, ')
+          ..write('l1Overview: $l1Overview, ')
+          ..write('l2Content: $l2Content, ')
+          ..write('importance: $importance, ')
+          ..write('accessCount: $accessCount, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
   }
@@ -4788,16 +4987,26 @@ typedef $$UsageLogsTableProcessedTableManager = ProcessedTableManager<
 typedef $$MemoriesTableCreateCompanionBuilder = MemoriesCompanion Function({
   Value<int> id,
   required String title,
-  required String filePath,
-  Value<bool> enabled,
+  Value<String> category,
+  required String l0Index,
+  Value<String> l1Overview,
+  required String l2Content,
+  Value<int> importance,
+  Value<int> accessCount,
   Value<DateTime> createdAt,
+  Value<DateTime> updatedAt,
 });
 typedef $$MemoriesTableUpdateCompanionBuilder = MemoriesCompanion Function({
   Value<int> id,
   Value<String> title,
-  Value<String> filePath,
-  Value<bool> enabled,
+  Value<String> category,
+  Value<String> l0Index,
+  Value<String> l1Overview,
+  Value<String> l2Content,
+  Value<int> importance,
+  Value<int> accessCount,
   Value<DateTime> createdAt,
+  Value<DateTime> updatedAt,
 });
 
 class $$MemoriesTableFilterComposer
@@ -4815,14 +5024,29 @@ class $$MemoriesTableFilterComposer
   ColumnFilters<String> get title => $composableBuilder(
       column: $table.title, builder: (column) => ColumnFilters(column));
 
-  ColumnFilters<String> get filePath => $composableBuilder(
-      column: $table.filePath, builder: (column) => ColumnFilters(column));
+  ColumnFilters<String> get category => $composableBuilder(
+      column: $table.category, builder: (column) => ColumnFilters(column));
 
-  ColumnFilters<bool> get enabled => $composableBuilder(
-      column: $table.enabled, builder: (column) => ColumnFilters(column));
+  ColumnFilters<String> get l0Index => $composableBuilder(
+      column: $table.l0Index, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get l1Overview => $composableBuilder(
+      column: $table.l1Overview, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get l2Content => $composableBuilder(
+      column: $table.l2Content, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get importance => $composableBuilder(
+      column: $table.importance, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get accessCount => $composableBuilder(
+      column: $table.accessCount, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnFilters(column));
 }
 
 class $$MemoriesTableOrderingComposer
@@ -4840,14 +5064,29 @@ class $$MemoriesTableOrderingComposer
   ColumnOrderings<String> get title => $composableBuilder(
       column: $table.title, builder: (column) => ColumnOrderings(column));
 
-  ColumnOrderings<String> get filePath => $composableBuilder(
-      column: $table.filePath, builder: (column) => ColumnOrderings(column));
+  ColumnOrderings<String> get category => $composableBuilder(
+      column: $table.category, builder: (column) => ColumnOrderings(column));
 
-  ColumnOrderings<bool> get enabled => $composableBuilder(
-      column: $table.enabled, builder: (column) => ColumnOrderings(column));
+  ColumnOrderings<String> get l0Index => $composableBuilder(
+      column: $table.l0Index, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get l1Overview => $composableBuilder(
+      column: $table.l1Overview, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get l2Content => $composableBuilder(
+      column: $table.l2Content, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get importance => $composableBuilder(
+      column: $table.importance, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get accessCount => $composableBuilder(
+      column: $table.accessCount, builder: (column) => ColumnOrderings(column));
 
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
 }
 
 class $$MemoriesTableAnnotationComposer
@@ -4865,14 +5104,29 @@ class $$MemoriesTableAnnotationComposer
   GeneratedColumn<String> get title =>
       $composableBuilder(column: $table.title, builder: (column) => column);
 
-  GeneratedColumn<String> get filePath =>
-      $composableBuilder(column: $table.filePath, builder: (column) => column);
+  GeneratedColumn<String> get category =>
+      $composableBuilder(column: $table.category, builder: (column) => column);
 
-  GeneratedColumn<bool> get enabled =>
-      $composableBuilder(column: $table.enabled, builder: (column) => column);
+  GeneratedColumn<String> get l0Index =>
+      $composableBuilder(column: $table.l0Index, builder: (column) => column);
+
+  GeneratedColumn<String> get l1Overview => $composableBuilder(
+      column: $table.l1Overview, builder: (column) => column);
+
+  GeneratedColumn<String> get l2Content =>
+      $composableBuilder(column: $table.l2Content, builder: (column) => column);
+
+  GeneratedColumn<int> get importance => $composableBuilder(
+      column: $table.importance, builder: (column) => column);
+
+  GeneratedColumn<int> get accessCount => $composableBuilder(
+      column: $table.accessCount, builder: (column) => column);
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
 }
 
 class $$MemoriesTableTableManager extends RootTableManager<
@@ -4900,30 +5154,50 @@ class $$MemoriesTableTableManager extends RootTableManager<
           updateCompanionCallback: ({
             Value<int> id = const Value.absent(),
             Value<String> title = const Value.absent(),
-            Value<String> filePath = const Value.absent(),
-            Value<bool> enabled = const Value.absent(),
+            Value<String> category = const Value.absent(),
+            Value<String> l0Index = const Value.absent(),
+            Value<String> l1Overview = const Value.absent(),
+            Value<String> l2Content = const Value.absent(),
+            Value<int> importance = const Value.absent(),
+            Value<int> accessCount = const Value.absent(),
             Value<DateTime> createdAt = const Value.absent(),
+            Value<DateTime> updatedAt = const Value.absent(),
           }) =>
               MemoriesCompanion(
             id: id,
             title: title,
-            filePath: filePath,
-            enabled: enabled,
+            category: category,
+            l0Index: l0Index,
+            l1Overview: l1Overview,
+            l2Content: l2Content,
+            importance: importance,
+            accessCount: accessCount,
             createdAt: createdAt,
+            updatedAt: updatedAt,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
             required String title,
-            required String filePath,
-            Value<bool> enabled = const Value.absent(),
+            Value<String> category = const Value.absent(),
+            required String l0Index,
+            Value<String> l1Overview = const Value.absent(),
+            required String l2Content,
+            Value<int> importance = const Value.absent(),
+            Value<int> accessCount = const Value.absent(),
             Value<DateTime> createdAt = const Value.absent(),
+            Value<DateTime> updatedAt = const Value.absent(),
           }) =>
               MemoriesCompanion.insert(
             id: id,
             title: title,
-            filePath: filePath,
-            enabled: enabled,
+            category: category,
+            l0Index: l0Index,
+            l1Overview: l1Overview,
+            l2Content: l2Content,
+            importance: importance,
+            accessCount: accessCount,
             createdAt: createdAt,
+            updatedAt: updatedAt,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) => (
