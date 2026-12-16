@@ -19,6 +19,18 @@ subprojects {
     project.evaluationDependsOn(":app")
 }
 
+// এই Flutter/AGP সংযোগে lint-এর JavaDoc parser webview_flutter_android-এর
+// জেনারেটেড Pigeon ফাইল পার্স করতে গিয়ে ক্র্যাশ করে (NoSuchMethodError:
+// JavaDocParser.parseDataItem)। এটা আমাদের কোডের বাগ নয় — release বিল্ডে
+// ওই মডিউলের lintVital বন্ধ রাখা হলো।
+subprojects {
+    if (project.name == "webview_flutter_android") {
+        tasks.matching { it.name.startsWith("lintVital") }.all {
+            it.enabled = false
+        }
+    }
+}
+
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }
