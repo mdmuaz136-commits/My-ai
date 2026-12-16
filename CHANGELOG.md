@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.3+12 — Dynamic Gemini Image Model Resolution
+
+### Fixed
+- **image_generate tool**: removed the last hardcoded model ID — the Gemini image model is now discovered dynamically from `/v1beta/models` (image-capable, `generateContent`/`predict` enabled) and cached; if Google deprecates `gemini-2.5-flash-image`, the newest available image model is picked automatically (fallback ID kept for offline resolution failures)
+
 ## 0.7.2+11 — Future-Proof Provider & Model Architecture
 
 ### Changed

@@ -207,15 +207,53 @@ class ImageGenerateTool extends AgentTool {
     return result;
   }
 
+  /// Gemini image-capable মডেল ডাইনামিকভাবে খোঁজা — কোনো hardcoded name
+  /// নেই। `/v1beta/models` থেকে `generateContent`-সক্ষম image মডেল বেছে
+  /// নেয়; ব্যর্থ হলে fallback id।
+  static const String _fallbackImageModel = 'gemini-2.5-flash-image';
+  String? _resolvedImageModel;
+
+  Future<String> _resolveGeminiImageModel(String apiKey) async {
+    final cached = _resolvedImageModel;
+    if (cached != null) return cached;
+    try {
+      final res = await _dio.get<Map<String, dynamic>>(
+        'https://generativelanguage.googleapis.com/v1beta/models',
+        queryParameters: {'key': apiKey, 'pageSize': 1000},
+      );
+      final list = res.data?['models'] as List? ?? const [];
+      final ids = <String>[];
+      for (final m in list) {
+        if (m is! Map) continue;
+        final id = m['name']?.toString().split('/').last ?? '';
+        final methods = (m['supportedGenerationMethods'] as List? ?? const [])
+            .map((e) => e.toString())
+            .toList();
+        if (RegExp(r'image', caseSensitive: false).hasMatch(id) &&
+            (methods.contains('generateContent') ||
+                methods.contains('predict'))) {
+          ids.add(id);
+        }
+      }
+      if (ids.isEmpty) return _fallbackImageModel;
+      ids.sort((a, b) => b.compareTo(a));
+      _resolvedImageModel = ids.first;
+      return ids.first;
+    } catch (_) {
+      return _fallbackImageModel;
+    }
+  }
+
   Future<ImageGenerationResult> _generateGemini({
     required String prompt,
     required String aspect,
     required String apiKey,
     required String baseDir,
   }) async {
+    final imageModel = await _resolveGeminiImageModel(apiKey);
     final res = await _dio.post<Map<String, dynamic>>(
       'https://generativelanguage.googleapis.com/v1beta/models/'
-      'gemini-2.5-flash-image:generateContent',
+      '$imageModel:generateContent',
       queryParameters: {'key': apiKey},
       data: {
         'contents': [
