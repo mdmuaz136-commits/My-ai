@@ -25,8 +25,8 @@ subprojects {
 // ওই মডিউলের lintVital বন্ধ রাখা হলো।
 subprojects {
     if (project.name == "webview_flutter_android") {
-        tasks.matching { it.name.startsWith("lintVital") }.all {
-            it.enabled = false
+        project.tasks.configureEach {
+            if (name.startsWith("lintVital")) enabled = false
         }
     }
 }
